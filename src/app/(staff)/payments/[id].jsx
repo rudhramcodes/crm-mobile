@@ -103,7 +103,7 @@ function PaymentBody({ payment: p, refetch }) {
 
   const copyReceipt = async () => {
     await Clipboard.setStringAsync(receipt);
-    showToast({ title: "Receipt number copied" });
+    showToast({ title: "Receipt number copied", tone: "success" });
   };
 
   return (

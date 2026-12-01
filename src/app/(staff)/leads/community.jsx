@@ -22,7 +22,7 @@ export default function CommunityGroup() {
 
   const copy = async () => {
     await Clipboard.setStringAsync(clientId);
-    showToast({ title: 'Client ID copied' });
+    showToast({ title: 'Client ID copied', tone: 'success' });
   };
   const confirm = async () => {
     if (p.then) {
@@ -37,6 +37,10 @@ export default function CommunityGroup() {
     <Screen scroll edges={['bottom']} className="gap-4 pt-6">
       <SheetHeader title="Community group" sub={p.name} closeLabel="Cancel" />
       <Text className="text-sm text-muted">Before you {p.then ? 'contact this lead' : `move it to ${leadStatus(p.status).label}`}, create its WhatsApp group in this community and name it with the client ID.</Text>
+      {/* A new lead confirms conversion here, not in a dialog: a dialog still closing when this sheet opens can block it on iOS. */}
+      {p.status === 'won' && (
+        <Text className="text-sm text-danger">{`Converting makes client ${clientId} active and emails ${p.name} a welcome message. The email can't be unsent.`}</Text>
+      )}
       <Card className="gap-3 p-4">
         <View className="gap-0.5">
           <Text className="text-caption text-muted">COMMUNITY</Text>
@@ -54,7 +58,7 @@ export default function CommunityGroup() {
         <Text className="flex-1 font-body-medium">I have created the group</Text>
         <Toggle value={done} onValueChange={setDone} label="I have created the group" />
       </View>
-      <Button title={p.then === 'call' ? 'Call now' : p.then === 'whatsapp' ? 'Open WhatsApp' : 'Confirm'} loading={isLoading} disabled={!done} onPress={confirm} />
+      <Button title={p.then === 'call' ? 'Call now' : p.then === 'whatsapp' ? 'Open WhatsApp' : p.status === 'won' ? 'Convert to client' : 'Confirm'} loading={isLoading} disabled={!done} onPress={confirm} />
     </Screen>
   );
 }

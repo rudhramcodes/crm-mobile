@@ -14,7 +14,10 @@ export const statusStep = (lead, next) => {
   return 'update';
 };
 
-export const clientIdOf = (lead) => lead?.clientId || lead?.convertedToClient?.clientId || '';
+// Moving to won activates the client and emails the customer, so every path asks first.
+export const isConversion = (lead, next) => next === 'won' && lead.status !== 'won';
+
+export const clientIdOf =(lead) => lead?.clientId || lead?.convertedToClient?.clientId || '';
 
 // The server rejects empty strings for enum filters, so drop every empty value.
 export const cleanParams = (p) => Object.fromEntries(Object.entries(p).filter(([, v]) => v !== '' && v != null));
