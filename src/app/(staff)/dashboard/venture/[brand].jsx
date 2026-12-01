@@ -2,7 +2,7 @@ import { ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import {
-  Badge, BarList, BrandMark, Chip, DashboardState, Hatch, Heading, KpiTile, ListRow, PipelineSection, Pressable, RevenueSection, Screen, Section,
+  Badge, BarList, BrandMark, Chip, DashboardState, Heading, KpiTile, ListRow, PipelineSection, Pressable, ProgressBar, RevenueSection, Screen, Section,
   SourcesSection, SplitBar, TasksSection, Text, usePullRefresh, ZoomLink } from '@/components';
 import { useGetVentureDashboardQuery } from '@/services/dashboardApi';
 import { BRANDS, BRAND_METAS } from '@/constants';
@@ -56,7 +56,7 @@ export default function VentureDashboard() {
             <KpiTile label="Outstanding" value={formatCompactCurrency(k.totalOutstanding)} alert={k.totalOutstanding > 0} onPress={go('/invoices')} />
           </View>
 
-          <RevenueSection revenue={d.revenue} collected={k.totalRevenue} sub={`Excl. cash, for ${meta.label}. Tap a month.`} onOpen={go('/payments')} />
+          <RevenueSection revenue={d.revenue} collected={k.totalRevenue} sub={`Excl. cash, for ${meta.label}. Touch and drag to see a month.`} onOpen={go('/payments')} />
           <PipelineSection sub={`Leads at each stage for ${meta.label}`} rows={d.pipeline?.byStatus} />
           <SourcesSection rows={d.pipeline?.bySource} />
           <TasksSection tasks={d.tasks} title="Task velocity" sub="Milestones and deliverables" />
@@ -72,12 +72,10 @@ export default function VentureDashboard() {
                   <Text className={cn('text-sm', c.brand === brand && 'font-body-semibold')}>{BRAND_METAS[c.brand]?.label || c.brand}</Text>
                   <Text className="text-sm tabular-nums text-muted">{c.leads} · {c.won}</Text>
                 </View>
-                <View className="h-3 overflow-hidden rounded-full bg-surface-2/50">
-                  <Hatch />
-                  <View className="h-full rounded-full bg-sand" style={{ width: `${(c.leads / top) * 100}%` }}>
-                    <View className="h-full rounded-full bg-accent" style={{ width: `${c.leads ? (c.won / c.leads) * 100 : 0}%` }} />
-                  </View>
-                </View>
+                {/* Won (ochre) sits inside leads (sand), so its track is see-through. */}
+                <ProgressBar pct={(c.leads / top) * 100} tone="sand" size="lg">
+                  <ProgressBar pct={c.leads ? (c.won / c.leads) * 100 : 0} size="lg" className="bg-transparent" />
+                </ProgressBar>
               </View>
             )) : <Text className="text-sm text-muted">No comparison data yet.</Text>}
           </Section>

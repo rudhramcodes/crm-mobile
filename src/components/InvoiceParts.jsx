@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { Badge } from './Badge';
 import { Pressable } from './Pressable';
+import { ProgressBar } from './ProgressBar';
 import { Text } from './Text';
 import { BrandMark } from './DashboardParts';
 import { ZoomLink } from './ZoomLink';
@@ -23,11 +24,7 @@ export const invDate = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day
 // Thin progress bar: paid share of the total.
 export function PaidBar({ invoice }) {
   const pct = paidPercent(invoice);
-  return (
-    <View className="h-1.5 overflow-hidden rounded-full bg-surface-2" accessibilityLabel={`${pct}% paid`}>
-      <View className="h-1.5 rounded-full bg-success" style={{ width: `${pct}%` }} />
-    </View>
-  );
+  return <ProgressBar pct={pct} tone="success" accessibilityLabel={`${pct}% paid`} />;
 }
 
 // Client, venture, number, total, paid progress, balance and due date (red once passed), status.
