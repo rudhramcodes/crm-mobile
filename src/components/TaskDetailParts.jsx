@@ -10,6 +10,7 @@ import { Card } from './Card';
 import { Chip } from './Chip';
 import { Input } from './Input';
 import { Pressable } from './Pressable';
+import { ProgressBar } from './ProgressBar';
 import { Text } from './Text';
 import { showToast } from './Toast';
 import { UserPicker } from './UserPicker';
@@ -92,7 +93,7 @@ export function Checklist({ task }) {
     <Card className="gap-3 p-4">
       <Title right={<Text className="text-sm text-muted tabular-nums">{done}/{items.length}</Text>}>Checklist</Title>
       {!!items.length && (
-        <View className="h-1.5 overflow-hidden rounded-full bg-sand"><View className="h-full rounded-full bg-accent" style={{ width: `${(done / items.length) * 100}%` }} /></View>
+        <ProgressBar pct={(done / items.length) * 100} />
       )}
       {items.map((c) => (
         <View key={c._id} className="flex-row items-center gap-1">
@@ -414,7 +415,7 @@ export function TaskFlow({ task: t }) {
     <Card className="gap-4 p-4">
       <View className="gap-2" accessible accessibilityLabel={`Step ${step + 1} of 4: ${STEPS[step]?.[1]}`}>
         <View className="flex-row gap-1.5">
-          {STEPS.map(([v], i) => <View key={v} className={cn('h-1.5 flex-1 rounded-full', i <= step ? (t.status === 'done' ? 'bg-success' : 'bg-accent') : 'bg-sand')} />)}
+          {STEPS.map(([v], i) => <View key={v} className={cn('h-1.5 flex-1 rounded-full', i <= step ? (t.status === 'done' ? 'bg-success' : 'bg-accent') : 'bg-accent/20')} />)}
         </View>
         <View className="flex-row">
           {STEPS.map(([v, l], i) => <Text key={v} className={cn('flex-1 text-xs', i === step ? 'font-body-semibold text-ink' : 'text-muted')}>{l}</Text>)}

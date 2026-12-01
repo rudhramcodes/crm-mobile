@@ -6,6 +6,7 @@ export * from './Input';
 export * from './Badge';
 export * from './Avatar';
 export * from './Card';
+export * from './ProgressBar';
 export * from './EmptyState';
 export * from './Skeleton';
 export * from './PasswordInput';

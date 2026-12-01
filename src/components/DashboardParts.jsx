@@ -1,15 +1,22 @@
 import { Children, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
-import Svg, { Defs, Line, Pattern, Rect } from 'react-native-svg';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
+import Svg, { Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
+import Animated, { Easing, Extrapolation, interpolate, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import { ArrowUpRight } from 'lucide-react-native';
 import { Pressable } from './Pressable';
 import { Text } from './Text';
 import { Card } from './Card';
+import { ProgressBar } from './ProgressBar';
 import { BRAND_METAS } from '@/constants';
 import { useTheme } from '@/constants/theme';
+import { smoothPath } from '@/utils/charts';
 import { cn } from '@/utils/cn';
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 export const shortDate = (d) => new Date(d).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' });
 const monthLabel = (ym, month = 'short') => new Date(`${ym}-01T00:00:00`).toLocaleDateString('en-IN', { month, year: month === 'long' ? 'numeric' : undefined });
@@ -62,10 +69,7 @@ export function BarList({ rows, max }) {
             <Text numberOfLines={1} className="flex-1 text-sm">{r.label}</Text>
             <Text className="font-body-semibold text-sm tabular-nums">{r.display ?? r.value}</Text>
           </View>
-          <View className="h-3 overflow-hidden rounded-full bg-surface-2/50">
-            <Hatch />
-            <View className="h-full rounded-full bg-accent" style={{ width: `${(r.value / top) * 100}%` }} />
-          </View>
+          <ProgressBar pct={(r.value / top) * 100} size="lg" />
         </View>
       ))}
     </View>
@@ -104,84 +108,123 @@ export function ArrowButton({ onPress, label, small }) {
   );
 }
 
-// Diagonal hatching for the empty part of a bar (DESIGN.md §5). Fills its parent; the parent gives the shape and clips.
-export function Hatch() {
-  const theme = useTheme();
-  return (
-    <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
-      <Defs>
-        <Pattern id="hatch" width={7} height={7} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <Line x1={0} y1={0} x2={0} y2={7} stroke={theme.muted} strokeOpacity={0.45} strokeWidth={2} />
-        </Pattern>
-      </Defs>
-      <Rect width="100%" height="100%" fill="url(#hatch)" />
-    </Svg>
-  );
-}
-
-// A share as one ochre block and a hatched rest, with the % on top. pct 0–100.
+// A share in a KPI tile: the % and label, then a progress bar. pct 0–100.
 export function SplitBar({ pct, label }) {
   const p = Math.min(100, Math.max(0, Math.round(pct || 0)));
   return (
-    <View className="gap-1.5" accessible accessibilityLabel={`${p}% ${label}`}>
+    <View className="gap-2" accessible accessibilityLabel={`${p}% ${label}`}>
       <Text className="text-xs text-muted"><Text className="font-body-semibold text-xs text-ink tabular-nums">{p}%</Text> {label}</Text>
-      <View className="h-7 flex-row gap-1">
-        {p > 0 && <View className="rounded-lg bg-accent" style={{ flex: p }} />}
-        {p < 100 && <View className="overflow-hidden rounded-lg" style={{ flex: 100 - p }}><Hatch /></View>}
-      </View>
+      <ProgressBar pct={p} size="lg" />
     </View>
   );
 }
 
-const BAR_H = 150;
+// Area chart geometry: the bubble row, a gap, the plot, then the month initials. PAD_X keeps the end dots in the card.
+// The bubble and initials cap text at 130% (DESIGN.md §3's minimum) so they stay inside these fixed bands.
+const TIP_H = 48, TIP_W = 104, GAP = 10, PLOT_H = 150, AXIS_H = 28, PAD_X = 8, PAD_T = 8, DOT = 12, FONT_MAX = 1.3;
+const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 
-function BarFill({ grow, height, picked }) {
-  const style = useAnimatedStyle(() => ({ height: height * grow.value }));
-  return (
-    <Animated.View style={[styles.fill, style]}>
-      <View className={cn('flex-1 rounded-full', picked ? 'bg-accent' : 'bg-sand')} />
-    </Animated.View>
-  );
-}
-
-// Monthly bars (DESIGN.md §5): each month a hatched pill, filled sand to its value; the picked month is ochre with
-// its amount in a bubble. They grow in once (instant with Reduce Motion, Reanimated's default).
-export function HatchBars({ months, value, short }) {
-  const [picked, setPicked] = useState(months.length - 1);
+// A monthly series as an area chart (DESIGN.md §5): a 2px ochre line over a soft wash, scaled from zero, drawn in on
+// first view. Touch and drag across it (or tap) to read a month: a crosshair snaps to the nearest month with a
+// haptic tick and the bubble shows its value. The latest month shows until then, so no value is touch-only; screen
+// readers swipe up/down through the months. Scrubbing runs on the UI thread; React only re-renders when the month changes.
+export function AreaChart({ months, value, short }) {
+  const theme = useTheme();
+  const reduced = useReducedMotion();
+  const [w, setW] = useState(0);
+  const [active, setActive] = useState(months.length - 1);
+  const [scrub, setScrub] = useState(false);
+  const n = months.length;
+  const at = Math.min(active, n - 1);
   const top = Math.max(1, ...months.map(value));
-  const grow = useSharedValue(0);
-  useEffect(() => { grow.value = withTiming(1, { duration: 700, easing: Easing.out(Easing.cubic) }); }, [grow]);
+  const step = n > 1 ? (w - PAD_X * 2) / (n - 1) : 0;
+  const pts = months.map((m, i) => ({ x: n > 1 ? PAD_X + i * step : w / 2, y: PAD_T + (1 - value(m) / top) * (PLOT_H - PAD_T) }));
+  const { d, len } = smoothPath(pts);
+  const area = n > 1 ? `${d}L${pts[n - 1].x},${PLOT_H}L${pts[0].x},${PLOT_H}Z` : '';
+  const m = months[at];
+  const { x, y } = pts[at] || { x: 0, y: PLOT_H };
+  const tipX = Math.min(Math.max(x - TIP_W / 2, 0), Math.max(0, w - TIP_W));
+
+  // One draw-in on first view; Reanimated makes it instant under Reduce Motion.
+  const draw = useSharedValue(0);
+  useEffect(() => { draw.set(withTiming(1, { duration: 700, easing: EASE_OUT })); }, [draw]);
+  const lineProps = useAnimatedProps(() => ({ strokeDashoffset: len * (1 - draw.get()) }));
+  const washProps = useAnimatedProps(() => ({ opacity: draw.get() }));
+  const marks = useAnimatedStyle(() => ({ opacity: interpolate(draw.get(), [0.6, 1], [0, 1], Extrapolation.CLAMP) }));
+
+  // The finger picks the nearest month on the UI thread; JS hears about it only when the month changes.
+  const idx = useSharedValue(at);
+  useEffect(() => { idx.set(at); }, [at, idx]);
+  const pick = (i) => { setActive(i); Haptics.selectionAsync(); };
+  const select = (px) => {
+    'worklet';
+    const i = Math.min(n - 1, Math.max(0, Math.round((px - PAD_X) / (step || 1))));
+    if (i !== idx.get()) { idx.set(i); scheduleOnRN(pick, i); }
+  };
+  // Horizontal drags scrub; vertical ones fail fast so the screen still scrolls.
+  const pan = usePanGesture({
+    activeOffsetX: [-8, 8],
+    failOffsetY: [-12, 12],
+    onActivate: (e) => { 'worklet'; scheduleOnRN(setScrub, true); select(e.x); },
+    onUpdate: (e) => { 'worklet'; select(e.x); },
+    onFinalize: () => { 'worklet'; scheduleOnRN(setScrub, false); },
+  });
+  const tap = useTapGesture({ onActivate: (e) => { 'worklet'; select(e.x); } });
+  const gesture = useCompetingGestures(pan, tap);
+
+  // Snapping between months glides (transform/opacity only); the dot lifts while a finger is on the chart.
+  const glide = { transitionProperty: ['transform', 'opacity'], transitionDuration: reduced ? 0 : 180, transitionTimingFunction: 'ease-out' };
+  const plotTop = TIP_H + GAP;
   return (
-    <View className="flex-row gap-2 pt-9">
-      {months.map((m, i) => {
-        const v = value(m);
-        const h = v ? Math.max(14, (v / top) * BAR_H) : 0;
-        const on = i === picked;
-        return (
-          <Pressable
-            key={m.month}
-            onPress={() => setPicked(i)}
-            accessibilityLabel={`${monthLabel(m.month, 'long')}: ${short(m)}`}
-            accessibilityState={{ selected: on }}
-            className="flex-1 items-center gap-2 active:scale-100"
-          >
-            <View style={{ height: BAR_H }} className="w-full overflow-hidden rounded-full bg-surface-2/50">
-              <Hatch />
-              <BarFill grow={grow} height={h} picked={on} />
-            </View>
-            <Text className={cn('text-xs', on ? 'font-body-semibold text-ink' : 'text-muted')}>{monthLabel(m.month)}</Text>
-            {on && (
-              // Wider than the bar so "₹1.24L" never truncates; centred over it.
-              <View pointerEvents="none" style={{ position: 'absolute', bottom: h + 32, left: -28, right: -28 }} className="items-center">
-                <View className="rounded-full bg-brown px-2.5 py-1 dark:bg-beige">
-                  <Text numberOfLines={1} className="font-body-semibold text-[11px] text-beige tabular-nums dark:text-brown">{short(m)}</Text>
+    <GestureDetector gesture={gesture}>
+      <View
+        onLayout={(e) => setW(e.nativeEvent.layout.width)}
+        style={{ height: plotTop + PLOT_H + AXIS_H }}
+        accessible
+        accessibilityRole="adjustable"
+        accessibilityLabel="Revenue by month"
+        accessibilityValue={{ text: `${monthLabel(m.month, 'long')}: ${short(m)}` }}
+        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+        onAccessibilityAction={(e) => setActive(Math.min(n - 1, Math.max(0, at + (e.nativeEvent.actionName === 'increment' ? 1 : -1))))}
+      >
+        {w > 0 && (
+          <>
+            <Svg width={w} height={PLOT_H} style={{ position: 'absolute', top: plotTop }}>
+              <Defs>
+                <LinearGradient id="area-wash" x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0" stopColor={theme.accent} stopOpacity={0.22} />
+                  <Stop offset="1" stopColor={theme.accent} stopOpacity={0} />
+                </LinearGradient>
+              </Defs>
+              <Line x1={0} x2={w} y1={PLOT_H - 0.5} y2={PLOT_H - 0.5} stroke={theme.line} strokeWidth={1} />
+              <AnimatedPath d={area} fill="url(#area-wash)" animatedProps={washProps} />
+              {/* Android rejects a zero-length dash, and one month has no line to dash. */}
+              <AnimatedPath d={d} fill="none" stroke={theme.accent} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={len ? [len, len] : undefined} animatedProps={lineProps} />
+            </Svg>
+            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, marks]}>
+              <Animated.View style={{ position: 'absolute', top: TIP_H, width: 1, height: GAP + PLOT_H, backgroundColor: theme.muted, opacity: scrub ? 0.6 : 0.3, transform: [{ translateX: x - 0.5 }], ...glide }} />
+              <Animated.View style={{ position: 'absolute', top: plotTop - DOT / 2, left: -DOT / 2, width: DOT, height: DOT, borderRadius: DOT / 2, borderWidth: 2, borderColor: theme.surface, backgroundColor: theme.accent, transform: [{ translateX: x }, { translateY: y }, { scale: scrub ? 1.35 : 1 }], ...glide }} />
+              <Animated.View style={{ position: 'absolute', top: 0, width: TIP_W, height: TIP_H, transform: [{ translateX: tipX }], ...glide }}>
+                <View className="flex-1 items-center justify-center rounded-2xl bg-brown dark:bg-beige">
+                  <Text numberOfLines={1} maxFontSizeMultiplier={FONT_MAX} className="text-[11px] text-beige/70 dark:text-brown/70">{monthLabel(m.month)} {m.month.slice(0, 4)}</Text>
+                  <Text numberOfLines={1} maxFontSizeMultiplier={FONT_MAX} className="font-body-semibold text-sm text-beige tabular-nums dark:text-brown">{short(m)}</Text>
                 </View>
-              </View>
-            )}
-          </Pressable>
-        );
-      })}
-    </View>
+              </Animated.View>
+            </Animated.View>
+            {pts.map((p, i) => (
+              <Text
+                key={months[i].month}
+                maxFontSizeMultiplier={FONT_MAX}
+                style={{ position: 'absolute', top: plotTop + PLOT_H + 6, left: p.x - 12, width: 24, textAlign: 'center' }}
+                className={cn('text-xs', i === at ? 'font-body-semibold text-ink' : 'text-muted')}
+              >
+                {monthLabel(months[i].month)[0]}
+              </Text>
+            ))}
+          </>
+        )}
+      </View>
+    </GestureDetector>
   );
 }
 
@@ -190,8 +233,8 @@ export function SegmentBar({ items }) {
   const total = items.reduce((n, s) => n + s.count, 0);
   return (
     <View className="gap-4">
-      <View className="h-3 flex-row gap-1">
-        {total ? items.filter((s) => s.count).map((s) => <View key={s.key} className={cn('rounded-full', s.dot)} style={{ flex: s.count }} />) : <View className="flex-1 rounded-full bg-surface-2" />}
+      <View className="h-2.5 flex-row gap-1">
+        {total ? items.filter((s) => s.count).map((s) => <View key={s.key} className={cn('rounded-full', s.dot)} style={{ flex: s.count }} />) : <View className="flex-1 rounded-full bg-accent/20" />}
       </View>
       <Legend items={items} />
     </View>
@@ -241,8 +284,6 @@ export function KpiTile({ label, value, suffix, sub, alert, onPress, children })
     </Card>
   );
 }
-
-const styles = StyleSheet.create({ fill: { position: 'absolute', left: 0, right: 0, bottom: 0 } });
 
 // Activity row: icon tile, title, description, date on the right.
 export function ActivityRow({ icon: Icon, title, description, right, onPress }) {

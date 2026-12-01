@@ -17,7 +17,7 @@ import { AttendanceCard } from './AttendanceCard';
 import { CalendarCard } from './WorkCalendar';
 import { leaveDays } from './AttendanceParts';
 import {
-  ActivityRow, BarList, BrandMark, DotGrid, HatchBars, KpiTile, Legend, Numeral, Section, SplitBar, SegmentBar, shortDate,
+  ActivityRow, AreaChart, BarList, BrandMark, DotGrid, KpiTile, Legend, Numeral, Section, SplitBar, SegmentBar, shortDate,
 } from './DashboardParts';
 import { ZoomLink } from './ZoomLink';
 import { useGetDashboardOverviewQuery, useGetEmployeeDashboardQuery } from '@/services/dashboardApi';
@@ -68,9 +68,9 @@ export function DashboardState({ isLoading, isError, refetch, gone, onBack }) {
   return null;
 }
 
-// Collected over 12 months with the last 6 as hatched bars; tap a bar for its month. `onOpen` adds the ↗.
+// Collected over 12 months as an area chart; touch and drag to read a month. `onOpen` adds the ↗.
 export function RevenueSection({ revenue, collected, sub, onOpen }) {
-  const months = (revenue?.monthly || []).slice(-6);
+  const months = (revenue?.monthly || []).slice(-12);
   return (
     <Section title="Revenue" sub={sub} action={onOpen && 'Open revenue'} onAction={onOpen}>
       <View className="flex-row items-end justify-between gap-3">
@@ -84,7 +84,7 @@ export function RevenueSection({ revenue, collected, sub, onOpen }) {
         </View>
       </View>
       {months.some((m) => m.collected) ? (
-        <HatchBars months={months} value={(m) => m.collected} short={(m) => formatCompactCurrency(m.collected)} />
+        <AreaChart months={months} value={(m) => m.collected} short={(m) => formatCompactCurrency(m.collected)} />
       ) : (
         <Text className="text-sm text-muted">No revenue yet.</Text>
       )}
@@ -299,7 +299,7 @@ export function AdminDashboard() {
 
           {lead && (team.data?.data ? <TeamToday o={team.data.data} /> : team.isLoading && <Skeleton className="h-56 rounded-3xl" />)}
           {lead && leaves.length > 0 && <PendingLeaves leaves={leaves} count={leavesQ.data?.pagination?.pendingCount ?? leaves.length} />}
-          <RevenueSection revenue={d.revenue} collected={k.totalRevenue} sub="Excl. cash. Tap a month." onOpen={go('/reports') || go('/payments')} />
+          <RevenueSection revenue={d.revenue} collected={k.totalRevenue} sub="Excl. cash. Touch and drag to see a month." onOpen={go('/reports') || go('/payments')} />
           <TasksSection tasks={d.tasks} sub="Across every project" />
           <MeetingsSection meetings={meetingsQ.data?.data} loading={meetingsQ.isLoading} sub="Next on the company calendar" max={4} />
 

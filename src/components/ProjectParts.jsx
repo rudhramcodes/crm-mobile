@@ -29,7 +29,7 @@ export function StageMeter({ stage, className }) {
   return (
     <View className={cn('flex-row gap-1', className)} accessible accessibilityLabel={`Stage ${at + 1} of 5: ${stageOf(stage)?.label || 'not set'}`}>
       {PROJECT_STAGES.map((s, i) => (
-        <View key={s.value} className={cn('h-1.5 flex-1 rounded-full', i <= at ? (stage === 'delivered' ? 'bg-success' : 'bg-accent') : 'bg-sand')} />
+        <View key={s.value} className={cn('h-1.5 flex-1 rounded-full', i <= at ? (stage === 'delivered' ? 'bg-success' : 'bg-accent') : 'bg-accent/20')} />
       ))}
     </View>
   );

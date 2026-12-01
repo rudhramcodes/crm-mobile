@@ -15,7 +15,9 @@ export function Tabs({ tabs, value, onChange }) {
       {/* Percent sizes so the thumb lines up with the equal-width tabs without measuring; the layout transition slides it. */}
       {i >= 0 && (
         <View pointerEvents="none" className="absolute inset-1">
-          <Animated.View layout={SLIDE} className="h-full rounded-full bg-ink" style={{ width: `${100 / n}%`, left: `${(i * 100) / n}%` }} />
+          <Animated.View layout={SLIDE} style={{ height: '100%', width: `${100 / n}%`, left: `${(i * 100) / n}%` }}>
+            <View className="flex-1 rounded-full bg-ink" />
+          </Animated.View>
         </View>
       )}
       {tabs.map((t) => {
