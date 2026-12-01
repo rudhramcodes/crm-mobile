@@ -93,7 +93,7 @@ function ClientBody({ client: c }) {
 
   const copyId = async () => {
     await Clipboard.setStringAsync(c.clientId);
-    showToast({ title: "Client ID copied" });
+    showToast({ title: "Client ID copied", tone: 'success' });
   };
   const setStatus = (status) => {
     if (status === c.status || u.isLoading) return;

@@ -54,7 +54,7 @@ function LeadBody({ lead: l }) {
   };
   const copyId = async () => {
     await Clipboard.setStringAsync(clientId);
-    showToast({ title: 'Client ID copied' });
+    showToast({ title: 'Client ID copied', tone: 'success' });
   };
 
   return (

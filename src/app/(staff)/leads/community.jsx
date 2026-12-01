@@ -22,7 +22,7 @@ export default function CommunityGroup() {
 
   const copy = async () => {
     await Clipboard.setStringAsync(clientId);
-    showToast({ title: 'Client ID copied' });
+    showToast({ title: 'Client ID copied', tone: 'success' });
   };
   const confirm = async () => {
     if (p.then) {
