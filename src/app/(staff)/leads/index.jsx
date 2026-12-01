@@ -52,8 +52,9 @@ export default function Leads() {
   const q = useGetLeadsQuery(
     cleanParams({ page: 1, limit: 100, search, ...f }),
   );
-  const stats = useGetLeadStatsQuery().data?.data;
-  const refreshControl = usePullRefresh(q.refetch);
+  const statsQ = useGetLeadStatsQuery();
+  const stats = statsQ.data?.data;
+  const refreshControl = usePullRefresh(() => Promise.all([q.refetch(), statsQ.refetch()]));
   const leads = q.data?.data || [];
   const total = q.data?.pagination?.total ?? leads.length;
   const active = [f.status, f.source].filter(Boolean).length; // venture has its own row

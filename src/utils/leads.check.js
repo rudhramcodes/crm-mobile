@@ -1,6 +1,6 @@
 // Self-check for the lead status rules: `node src/utils/leads.check.js`
 import assert from 'node:assert/strict';
-import { cleanParams, clientIdOf, statusStep, waLink } from './leads.js';
+import { cleanParams, clientIdOf, isConversion, statusStep, waLink } from './leads.js';
 
 const at = (status) => ({ status });
 assert.equal(statusStep(at('new'), 'new'), 'none');
@@ -11,6 +11,11 @@ assert.equal(statusStep(at('new'), 'won'), 'community');
 assert.equal(statusStep(at('proposal_sent'), 'contacted'), 'community');
 assert.equal(statusStep(at('contacted'), 'won'), 'update');
 assert.equal(statusStep(at('lost'), 'proposal_sent'), 'update');
+
+assert.equal(isConversion(at('new'), 'won'), true);
+assert.equal(isConversion(at('lost'), 'won'), true);
+assert.equal(isConversion(at('won'), 'won'), false);
+assert.equal(isConversion(at('contacted'), 'proposal_sent'), false);
 
 assert.equal(clientIdOf({ convertedToClient: { clientId: 'RE-PG-2026-007' } }), 'RE-PG-2026-007');
 assert.equal(clientIdOf({}), '');

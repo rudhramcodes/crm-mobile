@@ -39,7 +39,7 @@ function LeadBody({ lead: l }) {
   const theme = useTheme();
   const me = useSelector((s) => s.auth.user);
   const canWrite = canWriteModule(me, 'leads');
-  const change = useLeadStatus();
+  const [change, statusDialog] = useLeadStatus();
   const [addNote, n] = useAddLeadNoteMutation();
   const [del, d] = useDeleteLeadMutation();
   const [note, setNote] = useState('');
@@ -59,6 +59,7 @@ function LeadBody({ lead: l }) {
 
   return (
     <>
+      {statusDialog}
       <PageHeader
         caption={l.company ? l.company.toUpperCase() : 'LEAD'}
         title={l.name}
@@ -93,7 +94,8 @@ function LeadBody({ lead: l }) {
         </Card>
       )}
       {canWrite && l.status !== 'won' && <Button title="Convert to client" icon={UserCheck} onPress={() => change(l, 'won')} />}
-      {!!l.convertedToClient?._id && <Button title="View client" icon={UserCheck} variant="secondary" onPress={() => router.push(`/clients/${l.convertedToClient._id}`)} />}
+      {/* Every lead gets an inactive client at creation; only a converted (active) one is worth opening. */}
+      {!!l.convertedToClient?._id && (l.status === 'won' || l.convertedToClient.status === 'active') && <Button title="View client" icon={UserCheck} variant="secondary" onPress={() => router.push(`/clients/${l.convertedToClient._id}`)} />}
 
       <Card className="gap-3 p-4">
         <Field label="Email" value={l.email} />
