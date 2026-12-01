@@ -4,6 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { ChevronLeft, Coffee, MapPin, Trash2 } from 'lucide-react-native';
 import { Pressable } from './Pressable';
+import { ProgressBar } from './ProgressBar';
 import { Heading, Text } from './Text';
 import { Badge } from './Badge';
 import { Button } from './Button';
@@ -153,9 +154,7 @@ export function MonthStats({ stats, year, month, holidays, today, onPress }) {
       <KpiTile label="Late arrivals" value={stats?.late ?? 0} alert={stats?.late > 0} onPress={onPress} />
       <KpiTile label="Hours worked" value={`${Math.floor(secs / 3600)}h ${Math.floor((secs % 3600) / 60)}m`} suffix={`${secs % 60}s`} sub={`${formatHours(stats?.totalOvertime)} overtime`} onPress={onPress} />
       <KpiTile label={`Left of ${target}h target`} value={left ? formatHours(left) : 'Done'} sub={`${formatHours(hours)} of ${target}h done`} onPress={onPress}>
-        <View className="h-2 overflow-hidden rounded-full bg-surface-2" accessible={false}>
-          <View className="h-full rounded-full bg-accent" style={{ width: `${done * 100}%` }} />
-        </View>
+        <ProgressBar pct={done * 100} size="lg" accessible={false} />
       </KpiTile>
     </TileGrid>
   );

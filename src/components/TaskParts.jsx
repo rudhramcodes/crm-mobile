@@ -11,6 +11,7 @@ import { Avatar } from './Avatar';
 import { Badge } from './Badge';
 import { Button } from './Button';
 import { Pressable } from './Pressable';
+import { ProgressBar } from './ProgressBar';
 import { Text } from './Text';
 import { useUpdateTaskMutation } from '@/services/taskApi';
 import { useTheme } from '@/constants/theme';
@@ -165,9 +166,7 @@ export function TaskRow({ task: t, selecting, selected, onToggleSelect, swipe = 
               {t.status !== 'todo' && !done && !clock && <TaskStatusBadge status={t.status} />}
               {(total > 0 || pct > 0) && (
                 <View className="flex-1 flex-row items-center gap-2" accessibilityLabel={total ? `Checklist ${ticked} of ${total}` : `${pct}% done`}>
-                  <View className="h-1.5 flex-1 overflow-hidden rounded-full bg-sand">
-                    <View className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
-                  </View>
+                  <ProgressBar pct={pct} className="flex-1" />
                   <Text className="text-xs text-muted tabular-nums">{total ? `${ticked}/${total}` : `${pct}%`}</Text>
                 </View>
               )}
