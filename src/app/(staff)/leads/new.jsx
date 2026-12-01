@@ -98,6 +98,7 @@ function LeadForm({ lead }) {
     name.trim().length >= 2 &&
     EMAIL.test(email.trim()) &&
     phone.trim() &&
+    brand &&
     palak.user &&
     (status !== "lost" || lostReason.trim());
 
@@ -115,7 +116,7 @@ function LeadForm({ lead }) {
       name: name.trim(),
       email: email.trim(),
       phone: phone.trim(),
-      brand: brand || undefined, // the server rejects '' for venture
+      brand,
       company: company.trim() || undefined,
       source,
       status,
@@ -206,11 +207,11 @@ function LeadForm({ lead }) {
         maxLength={200}
         error={err("company")}
       />
-      <Field label="Company Brand / Venture">
+      <Field label="Company Brand / Venture *">
         <VentureChips
           value={brand}
           onChange={setBrand}
-          noneLabel="No venture"
+          noneLabel={null}
         />
       </Field>
 
