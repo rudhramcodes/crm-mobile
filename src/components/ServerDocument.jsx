@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Linking, Platform } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
-import { startActivityAsync } from 'expo-intent-launcher';
 import * as Notifications from 'expo-notifications';
 import { getPref, setPref } from '@/utils/prefs';
 import { useStore } from 'react-redux';
@@ -53,10 +52,12 @@ const pickAndroidFolder = async () => {
 
 // Opens a saved PDF. iOS: the Files app at the file (in On My iPhone › Rudhram CRM).
 // Android: the phone's PDF viewer, with read access to the file in the chosen Downloads folder.
-export const openDownload = (uri) => (Platform.OS === 'ios'
-  ? Linking.openURL(uri.replace(/^file:\/\//, 'shareddocuments://'))
-  : startActivityAsync('android.intent.action.VIEW', { data: uri, type: 'application/pdf', flags: 1 /* FLAG_GRANT_READ_URI_PERMISSION */ })
-).catch(() => showToast({ title: "Couldn't open the file", message: 'Find it in your Files app.' }));
+export const openDownload = (uri) => (async () => {
+  if (Platform.OS === 'ios') return Linking.openURL(uri.replace(/^file:\/\//, 'shareddocuments://'));
+  // Loaded here, not at the top: Android builds made before expo-intent-launcher was added would crash on start.
+  const { startActivityAsync } = require('expo-intent-launcher');
+  return startActivityAsync('android.intent.action.VIEW', { data: uri, type: 'application/pdf', flags: 1 /* FLAG_GRANT_READ_URI_PERMISSION */ });
+})().catch(() => showToast({ title: "Couldn't open the file", message: 'Find it in your Files app.' }));
 
 // A toast and a phone notification; tapping either opens the file (see openDownload and usePushTaps).
 const saved = (fileName, uri, message) => {
