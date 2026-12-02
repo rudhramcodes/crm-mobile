@@ -47,7 +47,7 @@ function UserForm({ user, location }) {
   const payroll = canAccessPayroll(me);
   const [create, c] = useCreateUserMutation();
   const [update, u] = useUpdateUserMutation();
-  const [f, setF] = useState(() => ({ ...userForm(user), ...(!user && location && { location }) }));
+  const [f, setF] = useState(() => ({ ...userForm(user), ...(!user && location && { officeLocation: location }) }));
   const [error, setError] = useState("");
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
   const { message, fieldErrors } = apiError(c.error || u.error);
@@ -110,10 +110,10 @@ function UserForm({ user, location }) {
           <Text className="font-body-medium text-sm">Location</Text>
           <View className="flex-row flex-wrap gap-2">
             {LOCATIONS.map((l) => (
-              <Chip key={l} label={l} active={f.location === l} onPress={() => set("location")(f.location === l ? "" : l)} />
+              <Chip key={l} label={l} active={f.officeLocation === l} onPress={() => set("officeLocation")(f.officeLocation === l ? "" : l)} />
             ))}
           </View>
-          {!!err("location") && <Text className="text-sm text-danger">{err("location")}</Text>}
+          {!!err("officeLocation") && <Text className="text-sm text-danger">{err("officeLocation")}</Text>}
         </View>
       )}
       {canDeactivate && (
