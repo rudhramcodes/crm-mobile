@@ -46,7 +46,7 @@ export default function VentureDashboard() {
         <>
           {/* Same 2×2 tiles as Home; won deals, conversion and cash ride along inside them instead of 3 more tiles. */}
           <View className="flex-row gap-3">
-            <KpiTile label="Total leads" value={k.totalLeads ?? 0} sub={`${k.wonLeads ?? 0} won`} onPress={go('/leads')}>
+            <KpiTile label="Total leads" value={k.totalLeads ?? 0} sub={`${k.wonLeads ?? 0} won`} onPress={canOpenPath(user, '/leads') ? () => router.push({ pathname: '/leads', params: { brand } }) : undefined}>
               <SplitBar pct={k.conversionRate} label="converted" />
             </KpiTile>
             <KpiTile label="Revenue" value={formatCompactCurrency(k.totalRevenue)} sub={`+ ${formatCompactCurrency(k.cashCollected)} cash`} onPress={go('/payments')} />

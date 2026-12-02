@@ -113,7 +113,9 @@ export function useLiveUpdates() {
     const net = addNetworkStateListener(({ isInternetReachable }) => isInternetReachable && sendWaiting(dispatch));
     socket.on('notification:new', (n) => {
       // A task alert means a task changed: refresh task lists too, not just the inbox.
-      dispatch(api.util.invalidateTags(n.referenceModel === 'Task' ? ['Notification', 'Task'] : ['Notification']));
+      // A task or lead notification also refreshes that list, so an open screen shows the change.
+      const LIVE = { Task: ['Task'], Lead: [{ type: 'Lead', id: 'LIST' }, 'LeadStats'] };
+      dispatch(api.util.invalidateTags(['Notification', ...(LIVE[n.referenceModel] || [])]));
       // Phones show the system banner: the server's push, or one posted here when this phone has no push.
       // The web has no system notifications, so it keeps the in-app toast and sound.
       if (Platform.OS !== 'web') {

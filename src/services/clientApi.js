@@ -45,14 +45,6 @@ export const clientApi = api.injectEndpoints({
       invalidatesTags: ['Client'],
     }),
 
-    convertLeadToClient: builder.mutation({
-      query: (leadId) => ({
-        url: `/clients/convert/${leadId}`,
-        method: 'POST',
-      }),
-      invalidatesTags: ['Client', 'Lead'],
-    }),
-
     getClientStats: builder.query({
       query: () => '/clients/stats',
       providesTags: ['Client'],
@@ -67,6 +59,5 @@ export const {
   useCreateClientMutation,
   useUpdateClientMutation,
   useDeleteClientMutation,
-  useConvertLeadToClientMutation,
   useGetClientStatsQuery,
 } = clientApi;

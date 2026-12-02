@@ -7,13 +7,28 @@ export const leadApi = api.injectEndpoints({
         url: '/leads',
         params,
       }),
-      providesTags: ['Lead'],
+      // LIST, so a delete can refresh lists without refetching the lead it just deleted.
+      providesTags: [{ type: 'Lead', id: 'LIST' }],
       keepUnusedDataFor: 0,
     }),
 
     getLeadById: builder.query({
       query: (id) => `/leads/${id}`,
       providesTags: (result, error, id) => [{ type: 'Lead', id }],
+      // The server marks a lead read when it's opened, so clear its unread dot in any loaded list too.
+      async onQueryStarted(id, { dispatch, getState, queryFulfilled }) {
+        try {
+          await queryFulfilled;
+        } catch {
+          return;
+        }
+        for (const args of leadApi.util.selectCachedArgsForQuery(getState(), 'getLeads')) {
+          dispatch(leadApi.util.updateQueryData('getLeads', args, (draft) => {
+            const row = draft?.data?.find((l) => l._id === id);
+            if (row) row.isRead = true;
+          }));
+        }
+      },
     }),
 
     createLead: builder.mutation({
@@ -24,14 +39,6 @@ export const leadApi = api.injectEndpoints({
       }),
       // The server also creates an inactive client for every new lead.
       invalidatesTags: ['Lead', 'LeadStats', 'Client'],
-    }),
-
-    submitPublicInquiry: builder.mutation({
-      query: (body) => ({
-        url: '/leads/public/inquiry',
-        method: 'POST',
-        body,
-      }),
     }),
 
     updateLead: builder.mutation({
@@ -53,7 +60,17 @@ export const leadApi = api.injectEndpoints({
         url: `/leads/${id}`,
         method: 'DELETE',
       }),
-      invalidatesTags: ['Lead', 'LeadStats'],
+      // Lists only: refetching the deleted lead itself would flash "not found" while the screen closes.
+      invalidatesTags: [{ type: 'Lead', id: 'LIST' }, 'LeadStats', 'Client'],
+    }),
+
+    // Admin only. The server's 409 "A deleted lead has this email" carries errors[0].deletedLeadId for admins.
+    restoreLead: builder.mutation({
+      query: (id) => ({
+        url: `/leads/${id}/restore`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['Lead', 'LeadStats', 'Client'], // restoring may recreate its client
     }),
 
     bulkDeleteLeads: builder.mutation({
@@ -62,7 +79,7 @@ export const leadApi = api.injectEndpoints({
         method: 'DELETE',
         body: { ids },
       }),
-      invalidatesTags: ['Lead', 'LeadStats'],
+      invalidatesTags: ['Lead', 'LeadStats', 'Client'], // their unused clients go too
     }),
 
     bulkUpdateLeads: builder.mutation({
@@ -83,17 +100,9 @@ export const leadApi = api.injectEndpoints({
       invalidatesTags: (result, error, { id }) => [{ type: 'Lead', id }],
     }),
 
-    importLeads: builder.mutation({
-      query: (formData) => ({
-        url: '/leads/import',
-        method: 'POST',
-        body: formData,
-      }),
-      invalidatesTags: ['Lead', 'LeadStats'],
-    }),
-
+    // Optional { search, status, brand, source }, the same filters as getLeads.
     getLeadStats: builder.query({
-      query: () => '/leads/stats',
+      query: (params) => ({ url: '/leads/stats', params }),
       providesTags: ['LeadStats'],
       keepUnusedDataFor: 0,
     }),
@@ -106,10 +115,9 @@ export const {
   useCreateLeadMutation,
   useUpdateLeadMutation,
   useDeleteLeadMutation,
+  useRestoreLeadMutation,
   useBulkDeleteLeadsMutation,
   useBulkUpdateLeadsMutation,
   useAddLeadNoteMutation,
   useGetLeadStatsQuery,
-  useImportLeadsMutation,
-  useSubmitPublicInquiryMutation,
 } = leadApi;
