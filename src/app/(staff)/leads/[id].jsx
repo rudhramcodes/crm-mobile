@@ -3,15 +3,15 @@ import { Linking, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSelector } from 'react-redux';
-import { Copy, Mail, MessageCircle, Pencil, Phone, Trash2, UserCheck } from 'lucide-react-native';
+import { Copy, Mail, MessageCircle, Pencil, Phone, RotateCcw, Trash2, UserCheck } from 'lucide-react-native';
 import {
   Avatar, Button, Card, Chip, ConfirmDialog, DashboardState, Input, LeadStatusBadge, PageHeader, Pressable, Screen, Text, backTo, labelOf, openCommunity, showToast, useLeadStatus, usePullRefresh,
 } from '@/components';
 import { LEAD_BRANDS, LEAD_SOURCES, LEAD_STATUS } from '@/constants';
-import { useAddLeadNoteMutation, useDeleteLeadMutation, useGetLeadByIdQuery } from '@/services/leadApi';
+import { useAddLeadNoteMutation, useDeleteLeadMutation, useGetLeadByIdQuery, useRestoreLeadMutation } from '@/services/leadApi';
 import { useTheme } from '@/constants/theme';
 import { canWriteModule } from '@/utils/access';
-import { isAdmin, runAction } from '@/utils/attendance';
+import { isAdmin, runAction } from '@/utils/actions';
 import { clientIdOf, telLink, waLink } from '@/utils/leads';
 
 const Label = ({ children }) => <Text className="text-caption text-muted">{children}</Text>;
@@ -38,7 +38,10 @@ const contact = (l, kind) => {
 function LeadBody({ lead: l }) {
   const theme = useTheme();
   const me = useSelector((s) => s.auth.user);
-  const canWrite = canWriteModule(me, 'leads');
+  // Only admins can open a deleted lead (the server 404s for others); it's read-only until restored.
+  const deleted = !!l.isDeleted;
+  const canWrite = canWriteModule(me, 'leads') && !deleted;
+  const [restoreLead, r] = useRestoreLeadMutation();
   const [change, statusDialog] = useLeadStatus();
   const [addNote, n] = useAddLeadNoteMutation();
   const [del, d] = useDeleteLeadMutation();
@@ -72,14 +75,31 @@ function LeadBody({ lead: l }) {
         ) : null}
       />
       <LeadStatusBadge status={l.status} />
+      {deleted && (
+        <Card className="gap-3 border-danger p-4">
+          <View className="gap-1">
+            <Text className="font-body-semibold">This lead was deleted</Text>
+            <Text className="text-sm text-muted">Restoring puts it back in the pipeline with its notes and client ID.</Text>
+          </View>
+          {isAdmin(me) && (
+            <Button
+              title="Confirm restore"
+              icon={RotateCcw}
+              loading={r.isLoading}
+              onPress={() => runAction(restoreLead(l._id), 'Lead restored', "Couldn't restore the lead")}
+            />
+          )}
+        </Card>
+      )}
 
       <View className="flex-row gap-2">
         {!!l.phone && <Button title="Call" icon={Phone} size="sm" variant="secondary" className="flex-1" onPress={() => contact(l, 'call')} />}
         {!!l.phone && <Button title="WhatsApp" icon={MessageCircle} size="sm" variant="secondary" className="flex-1" onPress={() => contact(l, 'whatsapp')} />}
-        {!!l.email && <Button title="Email" icon={Mail} size="sm" variant="secondary" className="flex-1" onPress={() => Linking.openURL(`mailto:${l.email}`)} />}
+        {!!l.email && <Button title="Email" icon={Mail} size="sm" variant="secondary" className="flex-1" onPress={() => Linking.openURL(`mailto:${l.email}`).catch(() => showToast({ title: "Couldn't open your email app" }))} />}
       </View>
 
-      {canWrite && (
+      {/* Won is final, so a won lead has no stage picker. */}
+      {canWrite && l.status !== 'won' && (
         <View className="gap-2">
           <Label>STAGE</Label>
           <View className="flex-row flex-wrap gap-2">
@@ -138,7 +158,8 @@ function LeadBody({ lead: l }) {
         {!notes.length && <Text className="text-sm text-muted">No notes yet.</Text>}
       </View>
 
-      {isAdmin(me) && canWrite && (
+      {/* A won lead is a client's history, so it can't be deleted (the server refuses too). */}
+      {isAdmin(me) && canWrite && l.status !== 'won' && (
         <>
           <Button title="Delete lead" icon={Trash2} variant="ghost" className="bg-danger/10" textClassName="text-danger" iconColor={theme.danger} onPress={() => setConfirming(true)} />
           <ConfirmDialog

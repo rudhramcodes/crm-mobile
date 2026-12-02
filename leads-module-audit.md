@@ -2,6 +2,71 @@
 
 Date: 28 Nov 2026. Read only: no code was changed. Nothing was built or run on a device. Every API contract was checked against the backend in `CRM/server/src/modules/leads`. Anything that needs a running app to confirm is marked *(not run)*.
 
+## Re-audit, 2 Dec 2026
+
+The findings were checked again against the current code (mobile, web and server) after the fixes made since 28 Nov. Nothing was run on a device.
+
+### Fixed since 28 Nov
+
+| ID | What changed |
+|---|---|
+| H1 | Mobile asks before converting (custom dialog). For a new lead, the community sheet carries the warning. |
+| H3, B2 | The server refuses every lead route to employees without a leads grant. On the web, Create New Lead and `/leads/new` are now managers and above only. |
+| M3 | "View client" shows only for won leads or active clients. |
+| M4, B6 | Stats refresh after a create and on pull-to-refresh. `/leads/stats` takes the list's filters, and mobile sends them. |
+| M7, B4 | Won is final: refused by the server (single and bulk), and blocked in the mobile and web UI. Editing a won lead no longer re-announces the conversion. |
+| M8 | Venture is required on mobile create. |
+| B1 | `lead_created` goes only to staff who can open leads. |
+| B3 (email half) | A deleted lead's email gives "A deleted lead has this email". Admins can restore it from mobile. |
+| B5 (mobile) | Mobile edit no longer shows or sends the venture. |
+| New | Duplicate phone numbers are refused on staff create and edit, compared as full numbers with `libphonenumber-js`. |
+
+### Still open
+
+| Sev | ID | Finding | Where |
+|---|---|---|---|
+| ~~High~~ | H2 | **Fixed 2 Dec:** edits on mobile and web keep the current assignee, show it read-only, and no longer depend on the Palak lookup. | `new.jsx`; web `LeadForm.jsx` |
+| ~~High~~ | W1 | **Fixed 2 Dec:** the web asks before converting, from the detail page, table, board and edit form. | web `useConvertConfirm.jsx` |
+| ~~Med~~ | W2 | **Fixed 2 Dec:** the web marks a deleted lead "This lead was deleted", makes it read-only, and gives admins Confirm restore. The create error has a Restore button for admins. | web `LeadDetail.jsx`, `LeadForm.jsx` |
+| ~~Med~~ | B5 | **Fixed 2 Dec:** the server refuses a venture change (an old lead without one may get one), and the web edit form locks it. | `lead.service.js`; web `LeadForm.jsx` |
+| ~~Med~~ | M1 | **Fixed 2 Dec:** clearing Company on edit works, on mobile and web. | `new.jsx`; web `LeadForm.jsx` |
+| ~~Med~~ | M2 | **Fixed 2 Dec:** the mobile edit form no longer changes the stage; stage changes happen on the lead page, which applies every rule. | `new.jsx` |
+| ~~Med~~ | M5 | **Fixed 2 Dec:** bulk actions send only leads on screen (a refresh, page change or Clear filters drops the rest), and bulk delete asks in a dialog that names the count. Bulk delete also reports the real count. | `index.jsx`, `LeadParts.jsx`; `lead.controller.js` |
+| ~~Med~~ | M6 | **Fixed 2 Dec:** the list is server-paged (20 per page, Previous / Next) and virtualized with FlashList, like Clients. | `index.jsx` |
+| ~~Med~~ | M9 | **Fixed 2 Dec:** calling or WhatsApping a new lead through the community sheet moves it to Contacted. | `community.jsx` |
+| ~~Med~~ | M10 | **Fixed 2 Dec:** Cancel, Android back and iOS swipe-down ask "Discard changes?" when the form has unsaved input. | `new.jsx` |
+| ~~Med~~ | B3 (client half) | **Fixed 2 Dec:** deleting a lead (single or bulk) removes its client if it's inactive, came from that lead, and has no invoice, quotation, payment, project or meeting. Restoring gives the lead a client again, reusing its old client ID when free. | `lead.service.js` |
+| ~~Low~~ | All | **Fixed 2 Dec**, every Low item: |
+| | M11 | The form shows server errors for fields it has no input for. |
+| | L1 | The empty state counts the venture filter. |
+| | L2 | Bulk moves that need the WhatsApp-group step are refused with a count, the same rule as single moves. |
+| | L3 | Phone numbers are checked before submit, and WhatsApp links are built with `libphonenumber-js`. |
+| | L4 | The Email button shows a toast when no mail app opens. |
+| | L5 | Opening a lead clears its unread dot in the list. |
+| | L6 | Lead notifications refresh an open Leads list. |
+| | L7 | The community sheet never makes up a client ID; it blocks Confirm instead. |
+| | L8 | The server clears the old lost reason when a lead leaves Lost. |
+| | L9 | Deleting no longer refetches the deleted lead. |
+| | L10 | Bulk toasts show the server's counts. |
+| | L11 | Search mentions client ID, and the icon submits. |
+| | L12 | The venture "Total leads" tile opens the list on that venture. |
+| | L13 | The board code and unused endpoints are gone. |
+| | L14 | `runAction` and `isAdmin` live in `utils/actions.js`. |
+| | L15 | `npm run check` runs all 12 self-checks. |
+| | N1 | Restore re-checks the phone. |
+| | N2 | The meeting form skips the lead request for plain employees. |
+| | N3 | The web sends plain employees away from `/leads`. |
+
+**By design:** website inquiries and spreadsheet imports skip the duplicate-phone check.
+
+**Housekeeping:** `CRM/server/scripts/setClientLeadReadOnly.mjs` now contains Kalpesh's email and isn't committed. One server test, the quotation PDF render, times out and is unrelated to leads.
+
+### Still missing
+
+Follow-up date (set it, plus reminders and an overdue view), paging beyond 100, a "My leads" filter and sorting, the Kanban board toggle, status history, and the assigned rep in list rows.
+
+---
+
 ## Scope
 
 | File | Lines | Role |

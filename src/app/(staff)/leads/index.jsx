@@ -3,12 +3,12 @@ import {
   DashboardState,
   EmptyState,
   Input,
-  LeadBoard,
   LeadBulkBar,
   LeadFilters,
   LeadRow,
   MiniStats,
   PageHeader,
+  Pager,
   Pressable,
   Screen,
   Text,
@@ -16,10 +16,13 @@ import {
   usePullRefresh,
 } from "@/components";
 import { useTheme } from "@/constants/theme";
+import { usePage, usePageNav } from "@/hooks/usePaged";
 import { useGetLeadStatsQuery, useGetLeadsQuery } from "@/services/leadApi";
 import { canWriteModule } from "@/utils/access";
 import { cleanParams } from "@/utils/leads";
-import { router } from "expo-router";
+import { FlashList } from "@shopify/flash-list";
+import { LEAD_BRANDS } from "@/constants";
+import { router, useLocalSearchParams } from "expo-router";
 import {
   CheckSquare,
   Plus,
@@ -27,39 +30,48 @@ import {
   SlidersHorizontal,
   Users,
 } from "lucide-react-native";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
 import { View } from "react-native";
 import { useSelector } from "react-redux";
 
 const EMPTY = { status: "", source: "", brand: "" };
+const LIMIT = 20; // per page from the server, with Previous / Next under the list (same as Clients)
 
-// Leads pipeline: list or board over one filtered list, search, filters, stage stats, bulk select.
+// Leads pipeline: a server-paged list with search, filters, stage stats and bulk select.
 export default function Leads() {
   const theme = useTheme();
   const me = useSelector((s) => s.auth.user);
   const canWrite = canWriteModule(me, "leads");
-  const [view, setView] = useState("list");
-  const [f, setF] = useState(EMPTY);
+  // ?brand= (a venture dashboard's "Total leads" tile) opens the list on that venture.
+  const params = useLocalSearchParams();
+  const [f, setF] = useState(() => ({
+    ...EMPTY,
+    brand: LEAD_BRANDS.some((b) => b.value === params.brand) ? params.brand : "",
+  }));
   const [showFilters, setShowFilters] = useState(false);
   const { typed, setTyped, search, setSearch } = useDebouncedSearch();
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState([]);
 
-  // Search as you type, once typing pauses.
-
-  // shortcut: first 100 leads for the filters (server max); add paging when a filtered list routinely holds more.
-  const q = useGetLeadsQuery(
-    cleanParams({ page: 1, limit: 100, search, ...f }),
-  );
-  const statsQ = useGetLeadStatsQuery();
+  const listRef = useRef(null);
+  const filters = cleanParams({ search, ...f });
+  const [page, setPage] = usePage(JSON.stringify(filters));
+  const q = useGetLeadsQuery({ ...filters, page, limit: LIMIT });
+  // Same filters as the list, except stage: the tiles are the stage breakdown, so a stage filter would empty them.
+  const statsQ = useGetLeadStatsQuery(cleanParams({ search, brand: f.brand, source: f.source }));
   const stats = statsQ.data?.data;
   const refreshControl = usePullRefresh(() => Promise.all([q.refetch(), statsQ.refetch()]));
   const leads = q.data?.data || [];
-  const total = q.data?.pagination?.total ?? leads.length;
+  const meta = q.data?.pagination;
+  const total = meta?.total ?? leads.length;
+  const goTo = usePageNav(listRef, page, setPage, meta?.pages);
   const active = [f.status, f.source].filter(Boolean).length; // venture has its own row
+  const filtered = !!(search || active || f.brand);
+  // Bulk actions only ever see leads on screen: ids that a refresh or page change removed drop out here.
+  const shownSelected = selected.filter((id) => leads.some((l) => l._id === id));
 
-  // A new filter hides rows, so drop the selection: bulk actions must only touch visible leads.
+  // A new filter hides rows, so drop the selection.
   const set = (patch) => {
     setF((x) => ({ ...x, ...patch }));
     setSelected([]);
@@ -78,10 +90,11 @@ export default function Leads() {
     setF(EMPTY);
     setTyped("");
     setSearch("");
+    clear();
   };
 
-  return (
-    <Screen scroll className="gap-4 pt-2" refreshControl={refreshControl}>
+  const header = (
+    <View className="gap-4 pb-4 pt-2">
       <PageHeader
         caption={`${total} ${total === 1 ? "LEAD" : "LEADS"}`}
         title="Leads"
@@ -116,28 +129,6 @@ export default function Leads() {
         />
       )}
 
-      {/* <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        className="-mx-5"
-        contentContainerClassName="gap-2 px-5"
-      >
-        {[
-          ["list", "List"],
-          ["board", "Board"],
-        ].map(([v, l]) => (
-          <Chip
-            key={v}
-            label={l}
-            active={view === v}
-            onPress={() => {
-              setView(v);
-              clear();
-            }}
-          />
-        ))}
-      </ScrollView> */}
-
       <View className="flex-row items-start gap-2">
         <Input
           className="flex-1"
@@ -147,14 +138,18 @@ export default function Leads() {
             setSelected([]);
           }}
           onSubmitEditing={() => setSearch(typed.trim())}
-          placeholder="Search name, email, company, phone"
+          placeholder="Search name, email, phone, client ID"
           accessibilityLabel="Search leads"
           returnKeyType="search"
           autoCorrect={false}
           right={
-            <View className="h-11 w-11 items-center justify-center">
+            <Pressable
+              onPress={() => setSearch(typed.trim())}
+              accessibilityLabel="Search"
+              className="h-11 w-11 items-center justify-center"
+            >
               <Search size={18} color={theme.muted} />
-            </View>
+            </Pressable>
           }
         />
         <Pressable
@@ -176,7 +171,7 @@ export default function Leads() {
       {showFilters && <LeadFilters f={f} set={set} />}
       <VentureChips value={f.brand} onChange={(brand) => set({ brand })} />
 
-      {view === "list" && canWrite && !!leads.length && (
+      {canWrite && !!leads.length && (
         <Button
           title={selecting ? "Cancel" : "Select"}
           icon={CheckSquare}
@@ -185,67 +180,84 @@ export default function Leads() {
           onPress={() => (selecting ? clear() : setSelecting(true))}
         />
       )}
-
-      {q.isLoading || q.isError ? (
-        <DashboardState
-          isLoading={q.isLoading}
-          isError={q.isError}
-          refetch={q.refetch}
+      {selecting && !!leads.length && (
+        <LeadBulkBar
+          leads={leads}
+          selected={shownSelected}
+          onSelect={setSelected}
+          onClear={clear}
         />
-      ) : (
-        <>
-          {selecting && (
-            <LeadBulkBar
-              leads={leads}
-              selected={selected}
-              onSelect={setSelected}
-              onClear={clear}
-            />
-          )}
-          {view === "board" && <LeadBoard leads={leads} canWrite={canWrite} />}
-          {view === "list" &&
-            (leads.length ? (
-              <View className="gap-2">
-                {leads.map((l) => (
-                  <LeadRow
-                    key={l._id}
-                    lead={l}
-                    selecting={selecting}
-                    selected={selected.includes(l._id)}
-                    onToggleSelect={canWrite ? toggle : undefined}
-                  />
-                ))}
-                {canWrite && (
-                  <Text className="text-xs text-muted">
-                    Long-press a lead to select several.
-                  </Text>
-                )}
-              </View>
-            ) : (
-              <EmptyState
-                icon={Users}
-                title={search || active ? "No leads match" : "No leads yet"}
-                message={
-                  search || active
-                    ? "Try another search or clear the filters."
-                    : canWrite
-                      ? "Add the first one."
-                      : "New leads will show up here."
-                }
-                actionTitle={
-                  search || active
-                    ? "Clear filters"
-                    : canWrite
-                      ? "New lead"
-                      : undefined
-                }
-                onAction={
-                  search || active ? reset : () => router.push("/leads/new")
-                }
-              />
-            ))}
-        </>
       )}
+    </View>
+  );
+
+  const empty =
+    q.isLoading || q.isError ? (
+      <DashboardState isLoading={q.isLoading} isError={q.isError} refetch={q.refetch} />
+    ) : (
+      <EmptyState
+        icon={Users}
+        title={filtered ? "No leads match" : "No leads yet"}
+        message={
+          filtered
+            ? "Try another search or clear the filters."
+            : canWrite
+              ? "Add the first one."
+              : "New leads will show up here."
+        }
+        actionTitle={filtered ? "Clear filters" : canWrite ? "New lead" : undefined}
+        onAction={filtered ? reset : () => router.push("/leads/new")}
+      />
+    );
+
+  return (
+    <Screen className="px-0">
+      <FlashList
+        ref={listRef}
+        contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
+        data={leads}
+        extraData={{ selecting, selected }}
+        keyExtractor={(l) => l._id}
+        renderItem={({ item }) => (
+          <View className={q.isFetching ? "pb-2 opacity-50" : "pb-2"}>
+            <LeadRow
+              lead={item}
+              selecting={selecting}
+              selected={selected.includes(item._id)}
+              onToggleSelect={canWrite ? toggle : undefined}
+            />
+          </View>
+        )}
+        ListHeaderComponent={header}
+        ListEmptyComponent={empty}
+        ListFooterComponent={
+          leads.length ? (
+            <View className="gap-2">
+              {canWrite && (
+                <Text className="text-xs text-muted">Long-press a lead to select several.</Text>
+              )}
+              {q.isError ? (
+                <Button title="Couldn't load this page. Try again" variant="ghost" size="sm" onPress={q.refetch} />
+              ) : (
+                <Pager
+                  page={page}
+                  pages={meta?.pages}
+                  total={total}
+                  limit={LIMIT}
+                  loading={q.isFetching}
+                  onChange={(p) => {
+                    setSelected([]); // bulk actions stay on the page they were picked on
+                    goTo(p);
+                  }}
+                />
+              )}
+            </View>
+          ) : null
+        }
+        refreshControl={refreshControl}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32 }}
+      />
     </Screen>
   );
 }

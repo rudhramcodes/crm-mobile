@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { Button, Input, Screen, SheetHeader, backTo } from '@/components';
 import { useUpdateLeadMutation } from '@/services/leadApi';
-import { runAction } from '@/utils/attendance';
+import { runAction } from '@/utils/actions';
 
 // Marking a lead lost always records why (required here, as on the web detail page).
 export default function LostReason() {

@@ -3,6 +3,9 @@ const PAYROLL_EMAILS = ['jaimishchhowala@rudhramenterprises.com'];
 
 export const canWriteModule = (user, module) => Boolean(user) && !user.readOnlyModules?.includes(module);
 
+// Same rule as the server: plain employees reach leads only through a read-only grant.
+export const canReadLeads = (user) => Boolean(user) && (user.role !== 'employee' || !!user.readOnlyModules?.includes('leads'));
+
 export const canAccessPayroll = (user) => {
   if (!user) return false;
   if (user.role === 'super_admin' || user.canAccessPayroll === true) return true;
