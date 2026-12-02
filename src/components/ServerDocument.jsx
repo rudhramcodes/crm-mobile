@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
+import { startActivityAsync } from 'expo-intent-launcher';
+import * as Notifications from 'expo-notifications';
 import { getPref, setPref } from '@/utils/prefs';
 import { useStore } from 'react-redux';
 import { Download } from 'lucide-react-native';
@@ -49,6 +51,19 @@ const pickAndroidFolder = async () => {
   return dir;
 };
 
+// Opens a saved PDF. iOS: the Files app at the file (in On My iPhone › Rudhram CRM).
+// Android: the phone's PDF viewer, with read access to the file in the chosen Downloads folder.
+export const openDownload = (uri) => (Platform.OS === 'ios'
+  ? Linking.openURL(uri.replace(/^file:\/\//, 'shareddocuments://'))
+  : startActivityAsync('android.intent.action.VIEW', { data: uri, type: 'application/pdf', flags: 1 /* FLAG_GRANT_READ_URI_PERMISSION */ })
+).catch(() => showToast({ title: "Couldn't open the file", message: 'Find it in your Files app.' }));
+
+// A toast and a phone notification; tapping either opens the file (see openDownload and usePushTaps).
+const saved = (fileName, uri, message) => {
+  showToast({ tone: 'success', title: `${fileName} downloaded`, message, onPress: () => openDownload(uri) });
+  Notifications.scheduleNotificationAsync({ content: { title: `${fileName} downloaded`, body: 'Tap to open it.', data: { download: uri } }, trigger: null }).catch(() => {});
+};
+
 const writeInto = async (dir, fileName, bytes) => {
   const file = dir.createFile(fileName.replace(/\.pdf$/i, ''), 'application/pdf');
   await file.write(bytes);
@@ -61,25 +76,26 @@ export async function downloadServerPdf(path, fileName, token, label = 'PDF') {
   try {
     const bytes = new Uint8Array(await (await fetchServer(path, token)).arrayBuffer());
     if (Platform.OS === 'android') {
-      const saved = await getPref(FOLDER_KEY);
-      let dir = saved ? new Directory(saved) : await pickAndroidFolder();
+      const folder = await getPref(FOLDER_KEY);
+      let dir = folder ? new Directory(folder) : await pickAndroidFolder();
+      let file;
       try {
-        await writeInto(dir, fileName, bytes);
+        file = await writeInto(dir, fileName, bytes);
       } catch (e) {
-        if (!saved) throw e;
+        if (!folder) throw e;
         // The remembered folder was deleted or its access was removed: ask once more.
         await setPref(FOLDER_KEY, null);
         dir = await pickAndroidFolder();
-        await writeInto(dir, fileName, bytes);
+        file = await writeInto(dir, fileName, bytes);
       }
-      showToast({ title: `${fileName} downloaded`, message: `Saved in ${decodeURIComponent(dir.uri).split(':').pop() || 'Downloads'}.` });
+      saved(fileName, file.uri, `Saved in ${decodeURIComponent(dir.uri).split(':').pop() || 'Downloads'}. Tap to open.`);
       return;
     }
     const file = new File(Paths.document, fileName);
     if (file.exists) file.delete();
     file.create();
     await file.write(bytes);
-    showToast({ title: `${fileName} downloaded`, message: 'Find it in Files › On My iPhone › Rudhram CRM.' });
+    saved(fileName, file.uri, 'In Files › On My iPhone › Rudhram CRM. Tap to open.');
   } catch (e) {
     const cancelled = /cancel/i.test(e?.message || '');
     showToast({ title: cancelled ? 'Download cancelled' : `Couldn't download the ${label}`, message: cancelled ? 'No folder was chosen.' : e?.message || 'Try again.' });
