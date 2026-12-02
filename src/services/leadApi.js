@@ -22,7 +22,8 @@ export const leadApi = api.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['Lead'],
+      // The server also creates an inactive client for every new lead.
+      invalidatesTags: ['Lead', 'LeadStats', 'Client'],
     }),
 
     submitPublicInquiry: builder.mutation({

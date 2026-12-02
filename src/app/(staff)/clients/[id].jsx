@@ -4,7 +4,6 @@ import {
   BrandMark,
   Button,
   Card,
-  Chip,
   ClientStatusBadge,
   ConfirmDialog,
   DashboardState,
@@ -19,12 +18,10 @@ import {
   showToast,
   usePullRefresh,
 } from "@/components";
-import { CLIENT_STATUS } from "@/constants";
 import { useTheme } from "@/constants/theme";
 import {
   useDeleteClientMutation,
   useGetClientByIdQuery,
-  useUpdateClientMutation,
 } from "@/services/clientApi";
 import { runAction } from "@/utils/attendance";
 import { addressOf, hasAddress } from "@/utils/clients";
@@ -83,7 +80,6 @@ function ClientBody({ client: c }) {
   const theme = useTheme();
   const me = useSelector((s) => s.auth.user);
   const can = clientAccess(me);
-  const [update, u] = useUpdateClientMutation();
   const [del, d] = useDeleteClientMutation();
   const [confirming, setConfirming] = useState(false);
   const address = addressOf(c.address);
@@ -93,7 +89,7 @@ function ClientBody({ client: c }) {
 
   const copyId = async () => {
     await Clipboard.setStringAsync(c.clientId);
-    showToast({ title: "Client ID copied" });
+    showToast({ title: "Client ID copied", tone: 'success' });
   };
   const setStatus = (status) => {
     if (status === c.status || u.isLoading) return;
@@ -194,21 +190,6 @@ function ClientBody({ client: c }) {
         )}
       </View>
 
-      {can.manage && (
-        <View className="gap-2">
-          <Label>ACCOUNT STATUS</Label>
-          <View className="flex-row gap-2">
-            {CLIENT_STATUS.map((s) => (
-              <Chip
-                key={s.value}
-                label={s.label}
-                active={c.status === s.value}
-                onPress={() => setStatus(s.value)}
-              />
-            ))}
-          </View>
-        </View>
-      )}
       {can.meet && (
         <Button
           title="Schedule meeting"

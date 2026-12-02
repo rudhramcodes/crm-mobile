@@ -11,6 +11,7 @@ import {
   VentureChips,
   backTo,
   showToast,
+  useConvertConfirm,
 } from "@/components";
 import { LEAD_SOURCES, LEAD_STATUS } from "@/constants";
 import {
@@ -22,7 +23,7 @@ import { useGetUsersQuery } from "@/services/userApi";
 import { apiError } from "@/utils/apiError";
 import { runAction } from "@/utils/attendance";
 import { getFieldError } from "@/utils/getFieldError";
-import { LEAD_ASSIGNEE_EMAIL } from "@/utils/leads";
+import { LEAD_ASSIGNEE_EMAIL, isConversion } from "@/utils/leads";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Platform, ScrollView, View } from "react-native";
@@ -79,6 +80,7 @@ function LeadForm({ lead }) {
   const palak = usePalak();
   const [create, c] = useCreateLeadMutation();
   const [update, u] = useUpdateLeadMutation();
+  const [confirmConvert, convertDialog] = useConvertConfirm();
   const [name, setName] = useState(lead?.name || "");
   const [email, setEmail] = useState(lead?.email || "");
   const [phone, setPhone] = useState(lead?.phone || "");
@@ -96,6 +98,7 @@ function LeadForm({ lead }) {
     name.trim().length >= 2 &&
     EMAIL.test(email.trim()) &&
     phone.trim() &&
+    brand &&
     palak.user &&
     (status !== "lost" || lostReason.trim());
 
@@ -108,12 +111,12 @@ function LeadForm({ lead }) {
     setStatus(s);
   };
 
-  const save = async () => {
+  const submit = async () => {
     const body = {
       name: name.trim(),
       email: email.trim(),
       phone: phone.trim(),
-      brand: brand || undefined, // the server rejects '' for venture
+      brand,
       company: company.trim() || undefined,
       source,
       status,
@@ -143,9 +146,18 @@ function LeadForm({ lead }) {
     if (id) router.replace(`/leads/${id}`);
     else if (res) backTo("/leads");
   };
+  // The welcome email goes to the address being saved, so the confirm names that one.
+  const save = () =>
+    editing && isConversion(lead, status)
+      ? confirmConvert(
+          { ...lead, name: name.trim(), email: email.trim() },
+          submit,
+        )
+      : submit();
 
   return (
     <>
+      {convertDialog}
       <SheetHeader
         title={editing ? "Edit Lead" : "Create New Lead"}
         sub={
@@ -195,11 +207,11 @@ function LeadForm({ lead }) {
         maxLength={200}
         error={err("company")}
       />
-      <Field label="Company Brand / Venture">
+      <Field label="Company Brand / Venture *">
         <VentureChips
           value={brand}
           onChange={setBrand}
-          noneLabel="No venture"
+          noneLabel={null}
         />
       </Field>
 

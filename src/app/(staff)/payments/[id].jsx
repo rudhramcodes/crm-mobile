@@ -8,6 +8,7 @@ import {
   PageHeader,
   PaymentStatusBadge,
   Pressable,
+  ProgressBar,
   Screen,
   Text,
   backTo,
@@ -76,9 +77,7 @@ function InvoiceCard({ payment: p }) {
           <Text className={`font-body-semibold tabular-nums ${settled ? "text-success" : "text-ink"}`}>{settled ? "Settled" : formatCurrency(inv.balanceDue)}</Text>
         </View>
       </View>
-      <View className="h-2 overflow-hidden rounded-full bg-surface-2" accessibilityLabel={`${paidPct}% paid`}>
-        <View className="h-2 rounded-full bg-success" style={{ width: `${paidPct}%` }} />
-      </View>
+      <ProgressBar pct={paidPct} tone="success" accessibilityLabel={`${paidPct}% paid`} />
       {!!others.length && (
         <View className="gap-2 border-t border-line pt-3">
           <Text className="text-xs text-muted">Other payments on this invoice</Text>
@@ -104,7 +103,7 @@ function PaymentBody({ payment: p, refetch }) {
 
   const copyReceipt = async () => {
     await Clipboard.setStringAsync(receipt);
-    showToast({ title: "Receipt number copied" });
+    showToast({ title: "Receipt number copied", tone: 'success' });
   };
 
   return (

@@ -9,6 +9,7 @@ import { Card } from './Card';
 import { Chip } from './Chip';
 import { Input } from './Input';
 import { Pressable } from './Pressable';
+import { ProgressBar } from './ProgressBar';
 import { Text } from './Text';
 import { UserPicker } from './UserPicker';
 import { ConfirmDelete } from './AttendanceParts';
@@ -113,11 +114,7 @@ export function MyDayView({ tasks }) {
               <Text className="text-caption text-muted">TODAY</Text>
               <Text className="font-body-semibold tabular-nums">{g.done.length} of {focus} done</Text>
             </View>
-            <View className="h-1.5 overflow-hidden rounded-full bg-sand" accessible accessibilityLabel={`${pct}% of today's tasks done`}>
-              <Animated.View style={{ height: '100%', width: `${pct}%`, transitionProperty: 'width', transitionDuration: 400, transitionTimingFunction: 'ease-out' }}>
-                <View className="flex-1 rounded-full bg-accent" />
-              </Animated.View>
-            </View>
+            <ProgressBar pct={pct} accessible accessibilityLabel={`${pct}% of today's tasks done`} />
           </>
         )}
         <QuickAddTask />

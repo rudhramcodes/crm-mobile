@@ -5,7 +5,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { MapPin } from 'lucide-react-native';
 import {
   Avatar, Button, Card, CrewCard, DashboardState, DeliverablesCard, InwardCard, MilestonesCard, PageHeader, PriorityBadge, ProjectActivity, ProjectChat,
-  Pager, ProjectFiles, QuickAddTask, Screen, SignOffCard, StageBar, Tabs, TaskRow, TeamCard, Text, backTo, brandLabel, usePullRefresh,
+  Pager, ProgressBar, ProjectFiles, QuickAddTask, Screen, SignOffCard, StageBar, Tabs, TaskRow, TeamCard, Text, backTo, brandLabel, usePullRefresh,
 } from '@/components';
 import { useTheme } from '@/constants/theme';
 import { useEntityRoom } from '@/hooks/useEntityRoom';
@@ -58,9 +58,7 @@ function Overview({ project: p, me, edit, openTotal, doneTotal, late, onTasks })
               {doneTotal} of {all} done{late ? <Text className="font-body-semibold text-danger"> · {late} overdue</Text> : ''}
             </Text>
           </View>
-          <View className="h-1.5 overflow-hidden rounded-full bg-sand" accessible accessibilityLabel={`${pct}% of tasks done`}>
-            <View className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
-          </View>
+          <ProgressBar pct={pct} accessible accessibilityLabel={`${pct}% of tasks done`} />
         </View>
         <Row label="Owner">
           <View className="flex-row items-center gap-2">

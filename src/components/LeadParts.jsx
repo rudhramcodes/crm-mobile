@@ -3,11 +3,12 @@ import { ScrollView, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useSelector } from 'react-redux';
-import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react-native';
+import { Check, ChevronLeft, ChevronRight, UserCheck, X } from 'lucide-react-native';
 import { Avatar } from './Avatar';
 import { Badge } from './Badge';
 import { Card } from './Card';
 import { Chip } from './Chip';
+import { ConfirmDialog } from './ConfirmDialog';
 import { Pressable } from './Pressable';
 import { Text } from './Text';
 import { ConfirmDelete } from './AttendanceParts';
@@ -35,10 +36,37 @@ export const openCommunity = (lead, params) => router.push({
   params: { id: lead._id, name: lead.name, brand: lead.brand || '', clientId: clientIdOf(lead), phone: lead.phone || '', ...params },
 });
 
+// Asks before a lead is won: the server activates its client and emails the customer, which can't be unsent.
+// Returns [ask(lead, run), dialog]; render the dialog on the screen. It closes before `run`, so `run` may navigate.
+export function useConvertConfirm() {
+  const [ask, setAsk] = useState(null); // kept after closing so the text doesn't blank during the fade-out
+  const [open, setOpen] = useState(false);
+  const id = clientIdOf(ask?.lead);
+  const dialog = (
+    <ConfirmDialog
+      visible={open}
+      tone="success"
+      icon={UserCheck}
+      title={`Convert ${ask?.lead.name} to a client?`}
+      message={`This makes ${id ? `client ${id}` : 'their client record'} active and emails ${ask?.lead.email} a welcome message. The email can't be unsent.`}
+      confirmLabel="Convert"
+      onCancel={() => setOpen(false)}
+      onConfirm={() => {
+        setOpen(false);
+        ask.run();
+      }}
+    />
+  );
+  return [(lead, run) => { setAsk({ lead, run }); setOpen(true); }, dialog];
+}
+
 // One entry point for every status change (detail chips, board arrows), so the web rules apply everywhere.
+// Returns [change(lead, next), dialog]; render the dialog on the screen.
+// A new lead goes to the community sheet first, which carries its own conversion warning.
 export function useLeadStatus() {
   const [update] = useUpdateLeadMutation();
-  return (lead, next) => {
+  const [confirm, dialog] = useConvertConfirm();
+  const change = (lead, next) => {
     switch (statusStep(lead, next)) {
       case 'contact_first':
         return showToast({ title: 'Contact the lead first', message: "A new lead can't be marked lost." });
@@ -46,12 +74,15 @@ export function useLeadStatus() {
         return router.push({ pathname: '/leads/lost', params: { id: lead._id, name: lead.name } });
       case 'community':
         return openCommunity(lead, { status: next });
-      case 'update':
-        return runAction(update({ id: lead._id, status: next }), next === 'won' ? 'Converted to client' : `Moved to ${leadStatus(next).label}`, "Couldn't change the stage");
+      case 'update': {
+        const run = () => runAction(update({ id: lead._id, status: next }), next === 'won' ? 'Converted to client' : `Moved to ${leadStatus(next).label}`, "Couldn't change the stage");
+        return next === 'won' ? confirm(lead, run) : run();
+      }
       default:
         return null;
     }
   };
+  return [change, dialog];
 }
 
 // Name, company or email, stage, unread dot. Long-press starts selecting.
@@ -187,10 +218,11 @@ export function LeadBulkBar({ leads, selected, onSelect, onClear }) {
 // Kanban: one column per stage. Move mode shows arrows (no drag on a phone); every move goes through the rules.
 export function LeadBoard({ leads, canWrite }) {
   const [moving, setMoving] = useState(false);
-  const change = useLeadStatus();
+  const [change, statusDialog] = useLeadStatus();
 
   return (
     <View className="gap-3">
+      {statusDialog}
       <View className="flex-row items-center gap-2">
         {canWrite && <Chip label={moving ? 'Done moving' : 'Move cards'} active={moving} onPress={() => setMoving((m) => !m)} />}
         <Text className="flex-1 text-sm text-muted">Swipe sideways for more stages.</Text>

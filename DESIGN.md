@@ -18,7 +18,7 @@ It should not look like a template, and it should not be flashy.
 | `ochre` | `#b47737` | Rudhram Ochre | accent: active chip, progress, selected tab icon, key numbers, logo |
 | `beige` | `#f6f1e0` | Warm Beige | app background (light) |
 | `brown` | `#3b2515` | Sacred Brown | ink, primary buttons, dark tiles, tab bar |
-| `sand` | `#dcc19d` | Desert Sand | soft fills: inactive chips, tags, progress track, dividers on dark |
+| `sand` | `#dcc19d` | Desert Sand | soft fills: inactive chips, tags, dividers on dark |
 
 ### Derived tokens (for contrast only; all checked against WCAG AA)
 
@@ -123,7 +123,8 @@ cards …
 - Title (Headline) + a ⋯ menu.
 - Description (Body, muted, 2 lines max).
 - Meta row: `Deadline` caption above a date, and `Priority` caption above a **tag pill** (tinted fill plus a 6 px dot: High = danger, Medium = ochre, Low = success).
-- Footer: an avatar stack (24 px, -8 overlap, +N pill) on the left, and a progress bar (6 px, sand track, ochre fill) with a `%` on the right.
+- Footer: an avatar stack (24 px, -8 overlap, +N pill) on the left, and a progress bar with a `%` on the right.
+- **Progress bars**: always `<ProgressBar>`. A pill with an `accent/20` track and a solid ochre fill (`success` for paid), 6 px in cards and rows, 10 px on dashboards. Never hatched.
 - The whole card is the press target. Swipe actions are optional (complete = success, delete = danger, with a confirm step).
 
 ### Stat tiles (dashboards, 2-column grid, gap 12)
@@ -131,7 +132,7 @@ cards …
 - Alert tile (overdue, unpaid): `danger/10` fill, danger number.
 - Highlight tile (one per screen at most): **brown fill**, beige text, ochre accent, faint Trishul watermark. Use it for "time logged today", "net pay", etc. Units are small: `7`h `25`m.
 - Gauge card: a tick-mark semicircle (ochre ticks filled up to the %, sand for the rest), with the % centred in Numeral XL.
-- Bar chart: past bars sand with diagonal hatching, the current period solid ochre, selected bar brown with a value bubble. Keep axes minimal and use no gridlines. Tap a bar to see its value.
+- Trend chart (`AreaChart`): a 2 px ochre monotone line over an ochre wash fading to nothing, scaled from zero, one solid hairline baseline. Touch-and-drag scrubs: a hairline crosshair snaps to each month (selection haptic), the dot (ochre, 2 px surface ring) lifts, and a brown value bubble follows. The latest month is selected by default. Keep axes minimal and use no gridlines. Tap a bar to see its value.
 
 ### Floating tab bar
 - A pill (`rounded-full`) **brown** bar, 64 tall, inset 20 from the sides and 12 above the safe area, with the soft shadow.
