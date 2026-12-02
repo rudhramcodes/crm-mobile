@@ -3,7 +3,7 @@ import { ScrollView, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useSelector } from 'react-redux';
-import { Check, ChevronLeft, ChevronRight, UserCheck, X } from 'lucide-react-native';
+import { Check, Trash2, UserCheck, X } from 'lucide-react-native';
 import { Avatar } from './Avatar';
 import { Badge } from './Badge';
 import { Card } from './Card';
@@ -11,14 +11,14 @@ import { Chip } from './Chip';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Pressable } from './Pressable';
 import { Text } from './Text';
-import { ConfirmDelete } from './AttendanceParts';
+import { Button } from './Button';
 import { BrandMark } from './DashboardParts';
 import { showToast } from './Toast';
 import { ZoomLink } from './ZoomLink';
 import { LEAD_BRANDS, LEAD_SOURCES, LEAD_STATUS } from '@/constants';
 import { useBulkDeleteLeadsMutation, useBulkUpdateLeadsMutation, useUpdateLeadMutation } from '@/services/leadApi';
 import { useTheme } from '@/constants/theme';
-import { isAdmin, runAction } from '@/utils/attendance';
+import { isAdmin, runAction } from '@/utils/actions';
 import { BULK_STATUSES, clientIdOf, statusStep } from '@/utils/leads';
 import { cn } from '@/utils/cn';
 
@@ -68,6 +68,8 @@ export function useLeadStatus() {
   const [confirm, dialog] = useConvertConfirm();
   const change = (lead, next) => {
     switch (statusStep(lead, next)) {
+      case 'won_final':
+        return showToast({ title: "A won lead can't change stage", message: 'It has already been converted to a client.' });
       case 'contact_first':
         return showToast({ title: 'Contact the lead first', message: "A new lead can't be marked lost." });
       case 'lost':
@@ -175,22 +177,45 @@ export function LeadBulkBar({ leads, selected, onSelect, onClear }) {
   const me = useSelector((s) => s.auth.user);
   const [bulk, { isLoading }] = useBulkUpdateLeadsMutation();
   const [remove, d] = useBulkDeleteLeadsMutation();
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // Only leads on screen are ever sent, whatever ids `selected` still holds.
   const picked = leads.filter((l) => selected.includes(l._id));
-  const n = selected.length;
+  const ids = picked.map((l) => l._id);
+  const n = ids.length;
   const all = !!leads.length && n === leads.length;
 
   const set = async (status) => {
     if (isLoading) return;
-    // The group check is per lead, so a new lead leaving "new" goes through it alone (web behaviour).
-    const needsGroup = picked.find((l) => statusStep(l, status) === 'community' && l.status === 'new');
-    if (needsGroup) {
-      showToast({ title: 'Confirm the community group first', message: `${needsGroup.name} is still new.` });
-      return openCommunity(needsGroup, { status });
+    const won = picked.filter((l) => l.status === 'won').length;
+    if (won) return showToast({ title: "Won leads can't change stage", message: `Deselect the ${won} won ${won === 1 ? 'lead' : 'leads'} and try again.` });
+    // Same rule as a single move: each of these needs its WhatsApp group confirmed, which is per lead.
+    const needGroup = picked.filter((l) => statusStep(l, status) === 'community').length;
+    if (needGroup) {
+      return showToast({
+        title: 'Confirm the community group first',
+        message: `${needGroup} of these ${needGroup === 1 ? 'needs' : 'need'} a WhatsApp group check. Move ${needGroup === 1 ? 'it' : 'them'} from the lead page, one at a time.`,
+      });
     }
-    if (await runAction(bulk({ ids: selected, data: { status } }), `${n} ${n === 1 ? 'lead' : 'leads'} moved to ${leadStatus(status).label}`, "Couldn't update")) onClear();
+    // The toast counts what the server actually changed.
+    const res = await runAction(bulk({ ids, data: { status } }), null, "Couldn't update");
+    if (!res) return;
+    const done = res.data?.updated ?? n;
+    showToast({ title: `${done} ${done === 1 ? 'lead' : 'leads'} moved to ${leadStatus(status).label}`, tone: 'success' });
+    onClear();
+  };
+  // Won leads can't be deleted (the server refuses), so say which before asking.
+  const askDelete = () => {
+    const won = picked.filter((l) => l.status === 'won').length;
+    if (won) return showToast({ title: "Won leads can't be deleted", message: `Deselect the ${won} won ${won === 1 ? 'lead' : 'leads'} and try again.` });
+    setConfirmingDelete(true);
   };
   const del = async () => {
-    if (await runAction(remove(selected), `${n} deleted`, "Couldn't delete")) onClear();
+    const res = await runAction(remove(ids), null, "Couldn't delete");
+    setConfirmingDelete(false);
+    if (!res) return;
+    const done = res.data?.deleted ?? n;
+    showToast({ title: `${done} ${done === 1 ? 'lead' : 'leads'} deleted`, tone: 'success' });
+    onClear();
   };
 
   return (
@@ -208,61 +233,22 @@ export function LeadBulkBar({ leads, selected, onSelect, onClear }) {
           <View className="flex-row flex-wrap gap-2">
             {BULK_STATUSES.map((s) => <Chip key={s} label={leadStatus(s).label} onPress={() => set(s)} />)}
           </View>
-          {isAdmin(me) && <ConfirmDelete label={`Delete ${n}`} loading={d.isLoading} onConfirm={del} />}
+          {isAdmin(me) && (
+            <>
+              <Button title={`Delete ${n}`} icon={Trash2} variant="ghost" className="bg-danger/10" textClassName="text-danger" iconColor={theme.danger} onPress={askDelete} />
+              <ConfirmDialog
+                visible={confirmingDelete}
+                title={`Delete ${n} ${n === 1 ? 'lead' : 'leads'}?`}
+                message={`${picked.slice(0, 3).map((l) => l.name).join(', ')}${n > 3 ? ` and ${n - 3} more` : ''} will leave the pipeline. Their unused client records are removed too.`}
+                confirmLabel={`Delete ${n}`}
+                loading={d.isLoading}
+                onCancel={() => setConfirmingDelete(false)}
+                onConfirm={del}
+              />
+            </>
+          )}
         </>
       )}
     </Card>
-  );
-}
-
-// Kanban: one column per stage. Move mode shows arrows (no drag on a phone); every move goes through the rules.
-export function LeadBoard({ leads, canWrite }) {
-  const [moving, setMoving] = useState(false);
-  const [change, statusDialog] = useLeadStatus();
-
-  return (
-    <View className="gap-3">
-      {statusDialog}
-      <View className="flex-row items-center gap-2">
-        {canWrite && <Chip label={moving ? 'Done moving' : 'Move cards'} active={moving} onPress={() => setMoving((m) => !m)} />}
-        <Text className="flex-1 text-sm text-muted">Swipe sideways for more stages.</Text>
-      </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={292} decelerationRate="fast" className="-mx-5" contentContainerClassName="gap-3 px-5">
-        {LEAD_STATUS.map((s, si) => {
-          const col = leads.filter((l) => l.status === s.value);
-          const prev = LEAD_STATUS[si - 1];
-          const next = LEAD_STATUS[si + 1];
-          return (
-            <View key={s.value} className="w-[280px] gap-2 rounded-3xl bg-surface-2 p-3">
-              <View className="flex-row items-center gap-2 px-1 py-1.5">
-                <Text className="flex-1 font-body-semibold">{s.label}</Text>
-                <Text className="text-sm text-muted tabular-nums">{col.length}</Text>
-              </View>
-              {col.map((l) => (
-                <View key={l._id} className="gap-1">
-                  <LeadRow lead={l} />
-                  {moving && (
-                    <View className="flex-row justify-between px-1">
-                      <MoveBtn icon={ChevronLeft} label={prev ? `Move to ${prev.label}` : 'Already first stage'} disabled={!prev} onPress={() => change(l, prev?.value)} />
-                      <MoveBtn icon={ChevronRight} label={next ? `Move to ${next.label}` : 'Already last stage'} disabled={!next} onPress={() => change(l, next?.value)} />
-                    </View>
-                  )}
-                </View>
-              ))}
-              {!col.length && <Text className="px-1 py-6 text-center text-sm text-muted">No leads</Text>}
-            </View>
-          );
-        })}
-      </ScrollView>
-    </View>
-  );
-}
-
-function MoveBtn({ icon: Icon, label, disabled, onPress }) {
-  const theme = useTheme();
-  return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityLabel={label} className={cn('h-11 w-14 items-center justify-center rounded-full bg-surface', disabled && 'opacity-30')}>
-      <Icon size={18} color={theme.ink} />
-    </Pressable>
   );
 }

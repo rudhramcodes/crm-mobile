@@ -72,6 +72,7 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
+    "check": "node scripts/run-checks.mjs",
     "build:android": "npx eas-cli@latest build --platform android --profile preview"
   },
   "private": true,

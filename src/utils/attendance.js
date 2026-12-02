@@ -1,7 +1,4 @@
 import * as Location from 'expo-location';
-import * as Haptics from 'expo-haptics';
-import { showToast } from '@/components/Toast';
-import { apiError } from './apiError';
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -17,7 +14,6 @@ export const clockTime = (d) => (d ? new Intl.DateTimeFormat('en-IN', { hour: 'n
 export const hms = (s) => [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60].map(pad).join(':');
 
 export const isLead = (user) => ['super_admin', 'admin', 'manager'].includes(user?.role);
-export const isAdmin = (user) => ['super_admin', 'admin'].includes(user?.role);
 
 export const activeSession = (record) => record?.sessions?.find((s) => s.clockIn?.time && !s.clockOut?.time);
 
@@ -78,20 +74,8 @@ export const warmLocation = async () => {
   } catch { /* no GPS: the tap will say so */ }
 };
 
-// Runs a mutation with the house feedback: success haptic + toast, or error haptic + toast. Returns the result or null.
-export const runAction = async (promise, done, failTitle = "Couldn't save") => {
-  try {
-    const res = await promise.unwrap();
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    if (done) showToast({ title: done, tone: 'success' });
-    return res ?? true;
-  } catch (e) {
-    if (__DEV__) console.warn('[runAction]', failTitle, JSON.stringify(e));
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-    showToast({ title: failTitle, message: apiError(e).message, tone: 'error' });
-    return null;
-  }
-};
+// Moved to utils/actions.js; re-exported so existing imports keep working.
+export { isAdmin, runAction } from './actions';
 
 // shortcut: same day length for everyone (shift minus a 1 h lunch); read it from each person's shift when shifts differ.
 export const DAILY_HOURS_TARGET = 8;

@@ -29,6 +29,7 @@ import {
 import { useGetUsersQuery } from "@/services/userApi";
 import { apiError } from "@/utils/apiError";
 import { runAction, ymd } from "@/utils/attendance";
+import { canReadLeads } from "@/utils/access";
 import { getFieldError } from "@/utils/getFieldError";
 import {
   DURATIONS,
@@ -124,7 +125,8 @@ function MeetingForm({ meeting, defaults }) {
     (a, b) => (a.role === "client") - (b.role === "client") || String(a.name).localeCompare(String(b.name)),
   );
   const clients = useGetClientsQuery({ limit: 100 }).data?.data || [];
-  const leads = useGetLeadsQuery({ limit: 100 }).data?.data || [];
+  // Skipped for anyone the server would refuse (plain employees), instead of a request that fails quietly.
+  const leads = useGetLeadsQuery({ limit: 100 }, { skip: !canReadLeads(me) }).data?.data || [];
   const client = clients.find((x) => x._id === f.client);
 
   // Picking a client fills an empty venture.

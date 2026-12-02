@@ -3,6 +3,7 @@ import {
   Avatar,
   Button,
   Chip,
+  ConfirmDialog,
   DashboardState,
   Input,
   Screen,
@@ -11,9 +12,8 @@ import {
   VentureChips,
   backTo,
   showToast,
-  useConvertConfirm,
 } from "@/components";
-import { LEAD_SOURCES, LEAD_STATUS } from "@/constants";
+import { LEAD_SOURCES } from "@/constants";
 import {
   useCreateLeadMutation,
   useGetLeadByIdQuery,
@@ -21,14 +21,16 @@ import {
 } from "@/services/leadApi";
 import { useGetUsersQuery } from "@/services/userApi";
 import { apiError } from "@/utils/apiError";
-import { runAction } from "@/utils/attendance";
+import { runAction } from "@/utils/actions";
 import { getFieldError } from "@/utils/getFieldError";
-import { LEAD_ASSIGNEE_EMAIL, isConversion } from "@/utils/leads";
-import { router, useLocalSearchParams } from "expo-router";
+import { LEAD_ASSIGNEE_EMAIL } from "@/utils/leads";
+import { router, useLocalSearchParams, usePreventRemove } from "expo-router";
+import { isValidPhoneNumber } from "libphonenumber-js";
 import { useState } from "react";
 import { Platform, ScrollView, View } from "react-native";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const DELETED_EMAIL = "A deleted lead has this email"; // the server's exact 409 message
 const textArea = { height: 96, paddingTop: 14, textAlignVertical: "top" };
 
 function Field({ label, children }) {
@@ -51,12 +53,14 @@ const chipRow = (items) => (
   </ScrollView>
 );
 
-// shortcut: every lead goes to Palak Gupta, as on the web; swap for a UserPicker when sales grows.
-function usePalak() {
-  const { data, isLoading, isError } = useGetUsersQuery({
-    limit: 100,
-    search: LEAD_ASSIGNEE_EMAIL,
-  });
+// shortcut: every new lead goes to Palak Gupta, as on the web; swap for a UserPicker when sales grows.
+// Edits keep the current assignee, so the lookup is skipped there and can't block saving.
+function usePalak(skip) {
+  const { data, isLoading, isError } = useGetUsersQuery(
+    { limit: 100, search: LEAD_ASSIGNEE_EMAIL },
+    { skip },
+  );
+  if (skip) return { user: undefined, isLoading: false, error: "" };
   const user = (data?.data?.users || []).find(
     (u) =>
       u.role !== "client" &&
@@ -77,50 +81,59 @@ function usePalak() {
 // Same fields, labels and rules as the web LeadForm.
 function LeadForm({ lead }) {
   const editing = !!lead;
-  const palak = usePalak();
+  const palak = usePalak(editing);
   const [create, c] = useCreateLeadMutation();
   const [update, u] = useUpdateLeadMutation();
-  const [confirmConvert, convertDialog] = useConvertConfirm();
   const [name, setName] = useState(lead?.name || "");
   const [email, setEmail] = useState(lead?.email || "");
   const [phone, setPhone] = useState(lead?.phone || "");
   const [brand, setBrand] = useState(lead?.brand || "");
   const [company, setCompany] = useState(lead?.company || "");
   const [source, setSource] = useState(lead?.source || "other");
-  const [status, setStatus] = useState(lead?.status || "new");
+  // The stage isn't edited here: the lead page applies the community, lost and conversion rules.
+  const status = lead?.status || "new";
   const [lostReason, setLostReason] = useState(lead?.lostReason || "");
   const [note, setNote] = useState("");
   const { message, fieldErrors } = apiError(c.error || u.error);
   const err = (k) => getFieldError(fieldErrors, k);
-  const lostBlocked = !editing || lead?.status === "new"; // must be contacted first
   const badEmail = !!email.trim() && !EMAIL.test(email.trim());
+  // Same rule as the server (Indian numbers by default), so a bad number is caught before saving.
+  const badPhone = !!phone.trim() && !isValidPhoneNumber(phone.trim(), "IN");
+  // Server errors for fields with no input here (source, status, follow-up) still need to be seen.
+  const SHOWN = ["name", "email", "phone", "company", "assignedTo", "lostReason", "notes"];
+  const otherErrors = fieldErrors.filter((e) => !SHOWN.includes(e.field)).map((e) => e.message).join(" ");
   const ready =
     name.trim().length >= 2 &&
     EMAIL.test(email.trim()) &&
     phone.trim() &&
-    brand &&
-    palak.user &&
+    !badPhone &&
+    (editing || (brand && palak.user)) &&
     (status !== "lost" || lostReason.trim());
 
-  const pickStatus = (s) => {
-    if (s === "lost" && lostBlocked)
-      return showToast({
-        title: "Contact the lead first",
-        message: "A new lead can't be marked lost.",
-      });
-    setStatus(s);
-  };
+  // Ask before throwing typed input away (Cancel, Android back, iOS swipe-down).
+  const dirty =
+    name !== (lead?.name || "") ||
+    email !== (lead?.email || "") ||
+    phone !== (lead?.phone || "") ||
+    company !== (lead?.company || "") ||
+    (!editing && !!brand) ||
+    source !== (lead?.source || "other") ||
+    lostReason !== (lead?.lostReason || "") ||
+    !!note.trim();
+  const [leaving, setLeaving] = useState(null);
+  const allowLeave = usePreventRemove(dirty, ({ repeat }) => setLeaving(() => repeat));
 
   const submit = async () => {
     const body = {
       name: name.trim(),
       email: email.trim(),
       phone: phone.trim(),
-      brand,
-      company: company.trim() || undefined,
+      // The venture is fixed at creation: the client ID is coded from it.
+      brand: editing ? undefined : brand,
+      // An empty string clears the company on edit; undefined would keep the old one.
+      company: editing ? company.trim() : company.trim() || undefined,
       source,
-      status,
-      assignedTo: palak.user?._id,
+      assignedTo: editing ? undefined : palak.user?._id, // edits never reassign
       lostReason: status === "lost" ? lostReason.trim() : undefined,
     };
     if (editing) {
@@ -130,34 +143,59 @@ function LeadForm({ lead }) {
           "Lead updated",
           "Couldn't update the lead",
         )
-      )
+      ) {
+        allowLeave();
         backTo(`/leads/${lead?._id}`);
+      }
       return;
     }
-    const res = await runAction(
-      create({
-        ...body,
-        notes: note.trim() ? [{ text: note.trim() }] : undefined,
-      }),
-      "Lead created",
-      "Couldn't create the lead",
-    );
+    const req = create({
+      ...body,
+      notes: note.trim() ? [{ text: note.trim() }] : undefined,
+    });
+    const res = await runAction(req, "Lead created", "Couldn't create the lead");
     const id = res?.data?.lead?._id;
-    if (id) router.replace(`/leads/${id}`);
-    else if (res) backTo("/leads");
+    if (res) allowLeave();
+    if (id) return router.replace(`/leads/${id}`);
+    if (res) return backTo("/leads");
+    // A deleted lead still holds this email. The server sends its id only to admins, who get Restore.
+    const e = await req.unwrap().catch((x) => x);
+    if (e?.data?.message !== DELETED_EMAIL) return;
+    const deletedId = e.data.errors?.[0]?.deletedLeadId;
+    showToast({
+      title: DELETED_EMAIL,
+      tone: "error",
+      message: deletedId
+        ? "Restore it instead of creating a new one."
+        : "Ask an admin to restore it.",
+      action: deletedId
+        ? {
+            label: "Restore",
+            onPress: () => {
+              allowLeave();
+              router.replace(`/leads/${deletedId}`);
+            },
+          }
+        : undefined,
+      duration: deletedId ? 8000 : undefined,
+    });
   };
-  // The welcome email goes to the address being saved, so the confirm names that one.
-  const save = () =>
-    editing && isConversion(lead, status)
-      ? confirmConvert(
-          { ...lead, name: name.trim(), email: email.trim() },
-          submit,
-        )
-      : submit();
-
   return (
     <>
-      {convertDialog}
+      <ConfirmDialog
+        visible={!!leaving}
+        title="Discard changes?"
+        message={editing ? "Your edits to this lead won't be saved." : "This lead won't be created."}
+        confirmLabel="Discard"
+        cancelLabel="Keep editing"
+        onCancel={() => setLeaving(null)}
+        onConfirm={() => {
+          const repeat = leaving;
+          setLeaving(null);
+          allowLeave();
+          repeat();
+        }}
+      />
       <SheetHeader
         title={editing ? "Edit Lead" : "Create New Lead"}
         sub={
@@ -167,7 +205,7 @@ function LeadForm({ lead }) {
         }
         closeLabel="Cancel"
       />
-      <Alert message={fieldErrors.length ? "" : message} />
+      <Alert message={fieldErrors.length ? otherErrors : message} />
       <Input
         label="Full Name *"
         value={name}
@@ -196,7 +234,7 @@ function LeadForm({ lead }) {
         placeholder="98765 43210"
         keyboardType="phone-pad"
         autoComplete="tel"
-        error={err("phone")}
+        error={badPhone ? "Enter a valid phone number" : err("phone")}
       />
       <Input
         label="Company / Organization"
@@ -207,13 +245,15 @@ function LeadForm({ lead }) {
         maxLength={200}
         error={err("company")}
       />
-      <Field label="Company Brand / Venture *">
-        <VentureChips
-          value={brand}
-          onChange={setBrand}
-          noneLabel={null}
-        />
-      </Field>
+      {!editing && (
+        <Field label="Company Brand / Venture *">
+          <VentureChips
+            value={brand}
+            onChange={setBrand}
+            noneLabel={null}
+          />
+        </Field>
+      )}
 
       <Field label="Lead Source">
         {chipRow(
@@ -227,35 +267,19 @@ function LeadForm({ lead }) {
           )),
         )}
       </Field>
-      {/* New leads always start as "new"; the stage is only changed when editing. */}
-      {editing && <Field label="Pipeline Stage">
-        {chipRow(
-          LEAD_STATUS.map((s) => (
-            <Chip
-              key={s.value}
-              label={
-                s.value === "lost" && lostBlocked
-                  ? `${s.label} (Contact first)`
-                  : s.label
-              }
-              active={status === s.value}
-              onPress={() => pickStatus(s.value)}
-            />
-          )),
-        )}
-      </Field>}
-
-      <Field label="Assigned Representative">
+          <Field label="Assigned Representative">
         <View className="flex-row items-center gap-3 rounded-2xl bg-surface-2 px-4 py-3">
           <Avatar
-            name={palak.user?.name || "Palak Gupta"}
-            uri={palak.user?.avatar}
+            name={editing ? lead.assignedTo?.name || "?" : palak.user?.name || "Palak Gupta"}
+            uri={editing ? lead.assignedTo?.avatar : palak.user?.avatar}
             size={32}
           />
           <Text className="flex-1 font-body-medium">
-            {palak.isLoading
-              ? "Loading representative…"
-              : palak.user?.name || "Palak Gupta"}
+            {editing
+              ? lead.assignedTo?.name || "Unassigned"
+              : palak.isLoading
+                ? "Loading representative…"
+                : palak.user?.name || "Palak Gupta"}
           </Text>
         </View>
         {!!(palak.error || err("assignedTo")) && (
@@ -293,7 +317,7 @@ function LeadForm({ lead }) {
         title={editing ? "Update Lead" : "Create Lead"}
         loading={c.isLoading || u.isLoading}
         disabled={!ready}
-        onPress={save}
+        onPress={submit}
       />
     </>
   );
