@@ -43,7 +43,7 @@ export function UserRow({ user: u, showSalary, onDelete, readOnly }) {
       <View className="flex-row flex-wrap items-center gap-2">
         <RoleBadge role={u.role} />
         <Text className={active ? 'font-body-medium text-xs text-success' : 'font-body-medium text-xs text-danger'}>{active ? 'Active' : 'Inactive'}</Text>
-        {!!u.location && <Text className="text-xs text-muted">{u.location}</Text>}
+        {!!u.officeLocation && <Text className="text-xs text-muted">{u.officeLocation}</Text>}
         {!!p.employeeId && <Text className="font-body-medium text-xs tabular-nums text-muted">{p.employeeId}</Text>}
         {!!p.designation && <Text numberOfLines={1} className="shrink text-xs text-muted">{p.designation}</Text>}
       </View>
