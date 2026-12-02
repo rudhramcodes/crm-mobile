@@ -10,6 +10,7 @@ import { connectSocket, disconnectSocket } from '@/services/socket';
 import { hasPush, registerPush, showLocalNotification, tellDevServer } from '@/services/push';
 import { usePushTaps } from './usePushTaps';
 import { showToast } from '@/components/Toast';
+import { openDownload } from '@/components/ServerDocument';
 import { notificationRoute } from '@/utils/notificationRoute';
 import { playNotificationSound } from '@/utils/notificationSound';
 import { flushQueue, isOfflineError, sendOrQueue } from '@/utils/offlineQueue';
@@ -84,6 +85,7 @@ const quickClockOut = async (dispatch) => {
 };
 
 const runQuick = async (data, action, text, ctx) => {
+  if (data.download) return openDownload(data.download); // "PDF downloaded" notification
   if (action === 'clock_out') return quickClockOut(ctx.dispatch);
   const id = data.referenceModel === 'Task' && data.referenceId;
   if (!QUICK[action] || !id || (action === 'reply' && !text?.trim())) return openNotification(data, ctx);

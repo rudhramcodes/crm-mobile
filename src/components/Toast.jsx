@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Platform, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
-import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
+import { FullWindowOverlay } from 'react-native-screens';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CircleAlert, CircleCheck, Info } from 'lucide-react-native';
@@ -101,7 +102,7 @@ export function ToastHost() {
   const tone = TONES[toast.tone] || (ERROR_TITLE.test(toast.title || '') ? TONES.error : TONES.info);
   const Icon = tone.icon;
 
-  return (
+  const pillView = (
     <GestureDetector gesture={swipe}>
       <Animated.View
         style={[{ position: 'absolute', backgroundColor: '#000', overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 10 }, pill]}
@@ -131,5 +132,12 @@ export function ToastHost() {
         </Animated.View>
       </Animated.View>
     </GestureDetector>
+  );
+  // iOS sheets (drawers) sit above the app's root view, so the toast goes in its own top window to stay in front.
+  if (Platform.OS !== 'ios') return pillView;
+  return (
+    <FullWindowOverlay>
+      <GestureHandlerRootView pointerEvents="box-none" style={StyleSheet.absoluteFill}>{pillView}</GestureHandlerRootView>
+    </FullWindowOverlay>
   );
 }
