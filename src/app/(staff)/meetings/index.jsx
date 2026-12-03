@@ -27,6 +27,7 @@ import {
   useDeleteMeetingMutation,
   useGetMeetingPagesInfiniteQuery,
 } from "@/services/meetingApi";
+import { canOpenPath } from "@/utils/access";
 import { runAction } from "@/utils/attendance";
 import { cleanParams } from "@/utils/leads";
 import { brandCounts, clientOptions } from "@/utils/meetings";
@@ -56,7 +57,8 @@ export default function Meetings() {
   const { typed, setTyped, search, setSearch } = useDebouncedSearch();
   const [deleting, setDeleting] = useState(null);
   const [del, d] = useDeleteMeetingMutation();
-  const clients = useGetClientsQuery({ limit: 100 }).data?.data || [];
+  // Employees without a clients grant can't list clients (the server refuses), so don't ask.
+  const clients = useGetClientsQuery({ limit: 100 }, { skip: !canOpenPath(me, "/clients") }).data?.data || [];
 
   // Search as you type, once typing pauses.
 

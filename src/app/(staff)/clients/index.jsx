@@ -21,17 +21,34 @@ import {
   useGetClientsQuery,
   useGetClientStatsQuery,
 } from "@/services/clientApi";
+import { canOpenPath } from "@/utils/access";
 import { isAdmin } from "@/utils/attendance";
 import { cleanParams } from "@/utils/leads";
 import { FlashList } from "@shopify/flash-list";
 import { router } from "expo-router";
-import { Download, Search, UserCheck } from "lucide-react-native";
+import { Download, Lock, Search, UserCheck } from "lucide-react-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { useSelector } from "react-redux";
 
-// Client directory: same as the web — active clients by default, search, venture switcher with counts, KPIs.
+// Employees see clients only with a clients grant (the server refuses the rest), so a deep link says so plainly.
 export default function Clients() {
+  const me = useSelector((s) => s.auth.user);
+  if (canOpenPath(me, "/clients")) return <ClientList />;
+  return (
+    <Screen scroll className="gap-5 pt-2">
+      <PageHeader caption="CLIENTS" title="Clients" fallback="/more" />
+      <EmptyState
+        icon={Lock}
+        title="No access to clients"
+        message="Ask an admin to give you access to Clients."
+      />
+    </Screen>
+  );
+}
+
+// Client directory: same as the web — active clients by default, search, venture switcher with counts, KPIs.
+function ClientList() {
   const theme = useTheme();
   const me = useSelector((s) => s.auth.user);
   const can = clientAccess(me);
@@ -64,6 +81,18 @@ export default function Clients() {
   const goTo = usePageNav(listRef, page, setPage, meta?.pages);
   const filtered = !!(search || brand || status !== "active");
   const active = stats ? stats.active || 0 : 0;
+  // With a venture picked, the stat cards describe that venture (byBrand / byBrandInactive hold its counts).
+  const brandActive = stats?.byBrand?.[brand] ?? 0;
+  const brandInactive = stats?.byBrandInactive?.[brand] ?? 0;
+  const cardActive = brand ? brandActive : active;
+  const cardTotal = brand ? brandActive + brandInactive : stats?.total || 0;
+  // Venture chip counts follow the status filter, so a chip's number is what tapping it lists. No counts for Deleted.
+  const ventureCounts =
+    !stats || status === "deleted"
+      ? undefined
+      : status === "inactive"
+        ? { "": stats.inactive || 0, ...stats.byBrandInactive }
+        : { "": active, ...stats.byBrand };
 
   const reset = () => {
     setTyped("");
@@ -95,15 +124,19 @@ export default function Clients() {
       {!!stats && (
         <MiniStats
           items={[
-            { label: "Active", value: active },
+            { label: "Active", value: cardActive },
+            // Share of client records that are active (most inactive ones are leads that weren't won).
             {
-              label: "Retention",
-              value: `${stats.total ? Math.round((active / stats.total) * 100) : 100}%`,
+              label: "Active share",
+              value: `${cardTotal ? Math.round((cardActive / cardTotal) * 100) : 0}%`,
             },
-            {
-              label: "Ventures",
-              value: Object.keys(stats.byBrand || {}).length,
-            },
+            // One venture: its inactive records. All: ventures with at least one active client (byBrand is active only).
+            brand
+              ? { label: "Inactive", value: brandInactive }
+              : {
+                  label: "Ventures",
+                  value: Object.keys(stats.byBrand || {}).length,
+                },
           ]}
         />
       )}
@@ -138,7 +171,7 @@ export default function Clients() {
       <VentureChips
         value={brand}
         onChange={setBrand}
-        counts={stats ? { "": active, ...stats.byBrand } : undefined}
+        counts={ventureCounts}
       />
     </View>
   );
