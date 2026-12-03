@@ -102,7 +102,7 @@ function ClientForm({ client }) {
     !badPan;
 
   const save = async () => {
-    const body = clientBody(f);
+    const body = clientBody(f, { editing });
     const req = editing
       ? update({ id: client?._id, ...body, brand: ventureFixed ? undefined : body.brand })
       : create({ ...body, notes: f.notes.trim() || undefined });
