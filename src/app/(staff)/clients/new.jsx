@@ -78,6 +78,8 @@ const initial = (c) => {
 // Same fields, labels and rules as the web ClientForm.
 function ClientForm({ client }) {
   const editing = !!client;
+  // The venture is fixed at creation (the client ID is coded from it); only an old client without one picks it on edit.
+  const ventureFixed = editing && !!client.brand;
   const [create, c] = useCreateClientMutation();
   const [update, u] = useUpdateClientMutation();
   const [f, setF] = useState(() => initial(client));
@@ -92,7 +94,7 @@ function ClientForm({ client }) {
   const badGst = !!gst && !GSTIN.test(gst);
   const badPan = !!pan && !PAN.test(pan);
   const ready =
-    f.brand &&
+    (ventureFixed || f.brand) &&
     f.companyName.trim().length >= 2 &&
     f.contactPerson.trim().length >= 2 &&
     EMAIL.test(email) &&
@@ -102,7 +104,7 @@ function ClientForm({ client }) {
   const save = async () => {
     const body = clientBody(f);
     const req = editing
-      ? update({ id: client?._id, ...body })
+      ? update({ id: client?._id, ...body, brand: ventureFixed ? undefined : body.brand })
       : create({ ...body, notes: f.notes.trim() || undefined });
     const res = await runAction(
       req,
@@ -128,12 +130,14 @@ function ClientForm({ client }) {
         closeLabel="Cancel"
       />
       <Alert message={fieldErrors.length ? "" : message} />
-      <Field label="Brand / Venture *">
-        <VentureChips value={f.brand} onChange={set("brand")} noneLabel={null} />
-        {!!err("brand") && (
-          <Text className="text-sm text-danger">{err("brand")}</Text>
-        )}
-      </Field>
+      {!ventureFixed && (
+        <Field label="Brand / Venture *">
+          <VentureChips value={f.brand} onChange={set("brand")} noneLabel={null} />
+          {!!err("brand") && (
+            <Text className="text-sm text-danger">{err("brand")}</Text>
+          )}
+        </Field>
+      )}
       <Input
         label="Company Name *"
         value={f.companyName}
