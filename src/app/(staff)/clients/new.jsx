@@ -9,6 +9,7 @@ import {
   Text,
   VentureChips,
   backTo,
+  showToast,
 } from "@/components";
 import { CLIENT_STATUS } from "@/constants";
 import {
@@ -25,6 +26,25 @@ import { useState } from "react";
 import { Platform, View } from "react-native";
 
 const textArea = { height: 96, paddingTop: 14, textAlignVertical: "top" };
+
+// A deleted client still holds its GST number. The server sends its id only to super admins, who get Restore.
+const DELETED_GST = "A deleted client has this GST number";
+const offerRestore = async (req) => {
+  const e = await req.unwrap().catch((x) => x);
+  if (e?.data?.message !== DELETED_GST) return;
+  const deletedId = e.data.errors?.[0]?.deletedClientId;
+  showToast({
+    title: DELETED_GST,
+    tone: "error",
+    message: deletedId
+      ? "Restore it instead of adding it again."
+      : "Ask a super admin to restore it.",
+    action: deletedId
+      ? { label: "Restore", onPress: () => router.replace(`/clients/${deletedId}`) }
+      : undefined,
+    duration: deletedId ? 8000 : undefined,
+  });
+};
 
 function Field({ label, children }) {
   return (
@@ -81,25 +101,19 @@ function ClientForm({ client }) {
 
   const save = async () => {
     const body = clientBody(f);
-    if (editing) {
-      if (
-        await runAction(
-          update({ id: client?._id, ...body }),
-          "Client profile updated",
-          "Couldn't update the client",
-        )
-      )
-        backTo(`/clients/${client?._id}`);
-      return;
-    }
+    const req = editing
+      ? update({ id: client?._id, ...body })
+      : create({ ...body, notes: f.notes.trim() || undefined });
     const res = await runAction(
-      create({ ...body, notes: f.notes.trim() || undefined }),
-      "Client created",
-      "Couldn't create the client",
+      req,
+      editing ? "Client profile updated" : "Client created",
+      editing ? "Couldn't update the client" : "Couldn't create the client",
     );
+    if (!res) return offerRestore(req);
+    if (editing) return backTo(`/clients/${client?._id}`);
     const id = res?.data?.client?._id;
     if (id) router.replace(`/clients/${id}`);
-    else if (res) backTo("/clients");
+    else backTo("/clients");
   };
 
   return (
@@ -268,7 +282,7 @@ function ClientForm({ client }) {
 // Create, or edit with ?id=. Android shows modals full screen under the status bar, so it needs the top inset; iOS sheets don't.
 export default function NewClient() {
   const { id } = useLocalSearchParams();
-  const { data, isLoading, isError, refetch } = useGetClientByIdQuery(id, {
+  const { data, error, isLoading, isError, refetch } = useGetClientByIdQuery(id, {
     skip: !id,
   });
   const client = data?.data?.client;
@@ -278,13 +292,19 @@ export default function NewClient() {
       edges={Platform.OS === "android" ? ["top", "bottom"] : ["bottom"]}
       className="gap-5 pt-6"
     >
-      {!id || client ? (
+      {!id || (client && !client.isDeleted) ? (
         <ClientForm key={client?._id || "new"} client={client} />
       ) : (
         <DashboardState
           isLoading={isLoading}
           isError={isError || !isLoading}
           refetch={refetch}
+          gone={
+            client?.isDeleted
+              ? "This client was deleted"
+              : [400, 403, 404].includes(error?.status) && "This client is gone"
+          }
+          onBack={() => backTo("/clients")}
         />
       )}
     </Screen>

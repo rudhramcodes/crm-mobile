@@ -3,7 +3,6 @@ import {
   Chip,
   clientAccess,
   ClientRow,
-  ConfirmDialog,
   DashboardState,
   EmptyState,
   Input,
@@ -19,11 +18,10 @@ import { useTheme } from "@/constants/theme";
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
 import { usePage, usePageNav } from "@/hooks/usePaged";
 import {
-  useDeleteClientMutation,
   useGetClientsQuery,
   useGetClientStatsQuery,
 } from "@/services/clientApi";
-import { isAdmin, runAction } from "@/utils/attendance";
+import { isAdmin } from "@/utils/attendance";
 import { cleanParams } from "@/utils/leads";
 import { FlashList } from "@shopify/flash-list";
 import { router } from "expo-router";
@@ -40,15 +38,18 @@ export default function Clients() {
   const [status, setStatus] = useState("active");
   const [brand, setBrand] = useState("");
   const { typed, setTyped, search, setSearch } = useDebouncedSearch();
-  const [deleting, setDeleting] = useState(null);
-  const [del, d] = useDeleteClientMutation();
 
   // Search as you type, once typing pauses.
 
   // 20 per page from the server, with Previous / Next under the list.
   const LIMIT = 20;
   const listRef = useRef(null);
-  const filters = cleanParams({ search, status, brand });
+  // "deleted" is a super-admin view of soft-deleted clients, not a client status.
+  const filters = cleanParams({
+    search,
+    brand,
+    ...(status === "deleted" ? { deleted: "true" } : { status }),
+  });
   const [page, setPage] = usePage(JSON.stringify(filters));
   const q = useGetClientsQuery({ ...filters, page, limit: LIMIT });
   const statsQ = useGetClientStatsQuery();
@@ -121,10 +122,10 @@ export default function Clients() {
           </View>
         }
       />
-      {/* Inactive clients are visible to super admins only, as on the web. */}
+      {/* Inactive and deleted clients are visible to super admins only, as on the web. */}
       {me?.role === "super_admin" && (
         <View className="flex-row gap-2">
-          {CLIENT_STATUS.map((s) => (
+          {[...CLIENT_STATUS, { value: "deleted", label: "Deleted" }].map((s) => (
             <Chip
               key={s.value}
               label={s.label}
@@ -175,10 +176,7 @@ export default function Clients() {
         keyExtractor={(c) => c._id}
         renderItem={({ item }) => (
           <View className={q.isFetching ? "pb-2 opacity-50" : "pb-2"}>
-            <ClientRow
-              client={item}
-              onDelete={can.remove ? setDeleting : undefined}
-            />
+            <ClientRow client={item} />
           </View>
         )}
         ListHeaderComponent={header}
@@ -204,23 +202,6 @@ export default function Clients() {
         }
         refreshControl={refreshControl}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32 }}
-      />
-
-      <ConfirmDialog
-        visible={!!deleting}
-        title="Delete client profile?"
-        message={`"${deleting?.companyName}" will be deleted. This can't be undone.`}
-        confirmLabel="Delete client"
-        loading={d.isLoading}
-        onCancel={() => setDeleting(null)}
-        onConfirm={async () => {
-          await runAction(
-            del(deleting?._id),
-            "Client deleted",
-            "Couldn't delete the client",
-          );
-          setDeleting(null);
-        }}
       />
     </Screen>
   );
