@@ -13,10 +13,10 @@ assert.equal(userFormError({ ...f, password: '' }, true), ''); // no password on
 assert.equal(userFormError({ ...f, dateOfJoining: '' }, false), 'Date of joining is required for staff');
 assert.equal(userFormError({ ...f, role: 'client', dateOfJoining: '' }, false), '');
 
-const created = userBody({ ...f, location: 'Surat' }, { editing: false, payroll: true });
-assert.equal(created.location, 'Surat');
-assert.equal(userBody(f, { editing: false }).location, null);
-assert.equal(userBody({ ...f, role: 'client', location: 'Surat' }, { editing: false }).location, null);
+const created = userBody({ ...f, officeLocation: 'Surat' }, { editing: false, payroll: true });
+assert.equal(created.officeLocation, 'Surat');
+assert.equal(userBody(f, { editing: false }).officeLocation, null);
+assert.equal(userBody({ ...f, role: 'client', officeLocation: 'Surat' }, { editing: false }).officeLocation, null);
 assert.equal(created.name, 'Asha');
 assert.equal(created.password, 'Secret123');
 assert.equal(created.isActive, undefined);

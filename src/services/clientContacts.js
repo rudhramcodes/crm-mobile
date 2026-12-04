@@ -17,11 +17,11 @@ const loadContacts = () => {
   }
 };
 
-// Every client (all statuses), 500 per request: the server's maximum page size.
+// Every client (all statuses), 100 per request: the server's maximum page size (it refuses more).
 export async function fetchAllClients(dispatch) {
   const all = [];
   for (let page = 1; ; page += 1) {
-    const req = dispatch(clientApi.endpoints.getClients.initiate({ page, limit: 500 }, { forceRefetch: true }));
+    const req = dispatch(clientApi.endpoints.getClients.initiate({ page, limit: 100 }, { forceRefetch: true }));
     const res = await req.unwrap().finally(() => req.unsubscribe());
     all.push(...(res.data || []));
     if (page >= (res.pagination?.pages || 1)) return all;

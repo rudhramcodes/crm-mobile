@@ -4,6 +4,7 @@ import {
   BrandMark,
   Button,
   Card,
+  Chip,
   ClientStatusBadge,
   ConfirmDialog,
   DashboardState,
@@ -18,10 +19,13 @@ import {
   showToast,
   usePullRefresh,
 } from "@/components";
+import { CLIENT_STATUS } from "@/constants";
 import { useTheme } from "@/constants/theme";
 import {
   useDeleteClientMutation,
   useGetClientByIdQuery,
+  useRestoreClientMutation,
+  useUpdateClientMutation,
 } from "@/services/clientApi";
 import { runAction } from "@/utils/attendance";
 import { addressOf, hasAddress } from "@/utils/clients";
@@ -35,7 +39,9 @@ import {
   MessageCircle,
   Pencil,
   Phone,
+  RotateCcw,
   Trash2,
+  UserX,
 } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
@@ -81,8 +87,13 @@ function ClientBody({ client: c }) {
   const theme = useTheme();
   const me = useSelector((s) => s.auth.user);
   const can = clientAccess(me);
+  // Only super admins can open a deleted client (the server 404s for others); it's read-only until restored.
+  const deleted = !!c.isDeleted;
   const [del, d] = useDeleteClientMutation();
+  const [restore, r] = useRestoreClientMutation();
+  const [update, u] = useUpdateClientMutation();
   const [confirming, setConfirming] = useState(false);
+  const [deactivating, setDeactivating] = useState(false);
   const address = addressOf(c.address);
   const notes = [...(c.notes || [])].reverse();
   const edit = () =>
@@ -92,13 +103,17 @@ function ClientBody({ client: c }) {
     await Clipboard.setStringAsync(c.clientId);
     showToast({ title: "Client ID copied", tone: 'success' });
   };
-  const setStatus = (status) => {
-    if (status === c.status || u.isLoading) return;
+  // Inactive clients are listed for super admins only, so deactivating asks first; reactivating doesn't.
+  const saveStatus = (status) =>
     runAction(
       update({ id: c._id, status }),
       `Marked ${status}`,
       "Couldn't update the status",
     );
+  const setStatus = (status) => {
+    if (status === c.status || u.isLoading) return;
+    if (status === "inactive") setDeactivating(true);
+    else saveStatus(status);
   };
 
   return (
@@ -108,7 +123,7 @@ function ClientBody({ client: c }) {
         title={c.companyName}
         fallback="/clients"
         right={
-          can.manage ? (
+          can.manage && !deleted ? (
             <Pressable
               onPress={edit}
               accessibilityLabel="Edit client"
@@ -122,11 +137,70 @@ function ClientBody({ client: c }) {
       />
 
       <View className="flex-row flex-wrap items-center gap-2">
-        <ClientStatusBadge status={c.status} />
+        {deleted ? (
+          <Badge label="Deleted" variant="danger" />
+        ) : can.manage ? (
+          CLIENT_STATUS.map((s) => (
+            <Chip
+              key={s.value}
+              label={s.label}
+              active={c.status === s.value}
+              onPress={() => setStatus(s.value)}
+            />
+          ))
+        ) : (
+          <ClientStatusBadge status={c.status} />
+        )}
         {!!c.convertedFrom && (
           <Badge label="Converted from lead" variant="info" />
         )}
       </View>
+
+      <ConfirmDialog
+        visible={deactivating}
+        title="Mark this client inactive?"
+        message={
+          me?.role === "super_admin"
+            ? `"${c.companyName}" moves to the Inactive filter.`
+            : `"${c.companyName}" will leave your client list. Only super admins see inactive clients, so ask one to make it active again.`
+        }
+        confirmLabel="Mark inactive"
+        icon={UserX}
+        loading={u.isLoading}
+        onCancel={() => setDeactivating(false)}
+        onConfirm={async () => {
+          await saveStatus("inactive");
+          setDeactivating(false);
+        }}
+      />
+
+      {deleted && (
+        <Card className="gap-3 border-danger p-4">
+          <View className="gap-1">
+            <Text className="font-body-semibold">This client was deleted</Text>
+            <Text className="text-sm text-muted">
+              {c.deletedAt ? `Deleted on ${day(c.deletedAt)}` : "Deleted"}
+              {c.deletedBy?.name ? ` by ${c.deletedBy.name}` : ""}. Its
+              projects, quotations, invoices and meetings still show it.
+              Restoring puts it back in lists and pickers.
+            </Text>
+          </View>
+          {can.remove && (
+            <Button
+              title="Confirm restore"
+              icon={RotateCcw}
+              loading={r.isLoading}
+              onPress={() =>
+                runAction(
+                  restore(c._id),
+                  "Client restored",
+                  "Couldn't restore the client",
+                )
+              }
+            />
+          )}
+        </Card>
+      )}
 
       <Card className="gap-3 p-4">
         <View className="flex-row items-center gap-3">
@@ -191,7 +265,7 @@ function ClientBody({ client: c }) {
         )}
       </View>
 
-      {can.meet && (
+      {can.meet && !deleted && (
         <Button
           title="Schedule meeting"
           icon={Calendar}
@@ -227,7 +301,7 @@ function ClientBody({ client: c }) {
           <View className="items-center gap-2 py-3">
             <MapPin size={24} color={theme.muted} />
             <Text className="text-sm text-muted">No address recorded</Text>
-            {can.manage && (
+            {can.manage && !deleted && (
               <Button
                 title="Add address"
                 size="sm"
@@ -269,7 +343,7 @@ function ClientBody({ client: c }) {
         )}
       </View>
 
-      {can.remove && (
+      {can.remove && !deleted && (
         <>
           <Button
             title="Delete client"
@@ -282,8 +356,8 @@ function ClientBody({ client: c }) {
           />
           <ConfirmDialog
             visible={confirming}
-            title="Delete client account?"
-            message={`"${c.companyName}" will be permanently deleted.`}
+            title="Delete this client?"
+            message={`"${c.companyName}" leaves the client list and pickers. Its projects, quotations, invoices and meetings keep it, and a super admin can restore it.`}
             confirmLabel="Delete"
             loading={d.isLoading}
             onCancel={() => setConfirming(false)}
@@ -305,7 +379,7 @@ function ClientBody({ client: c }) {
 
 export default function ClientDetail() {
   const { id } = useLocalSearchParams();
-  const { data, isLoading, isError, refetch } = useGetClientByIdQuery(id);
+  const { data, error, isLoading, isError, refetch } = useGetClientByIdQuery(id);
   const refreshControl = usePullRefresh(refetch);
   const client = data?.data?.client;
   return (
@@ -315,10 +389,13 @@ export default function ClientDetail() {
       ) : (
         <>
           <PageHeader caption="CLIENT" title="" fallback="/clients" />
+          {/* 404: deleted (only super admins can open those) or never existed; 400: not a valid ID. */}
           <DashboardState
             isLoading={isLoading}
             isError={isError || (!isLoading && !client)}
             refetch={refetch}
+            gone={[400, 403, 404].includes(error?.status) && "This client is gone"}
+            onBack={() => backTo("/clients")}
           />
         </>
       )}

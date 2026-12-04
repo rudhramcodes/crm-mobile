@@ -17,7 +17,7 @@ const KINDS = [{ value: 'department', label: 'Department' }, { value: 'brand', l
 // One office: how many active staff have their location set to it. "none" = staff with no location yet.
 function LocationTeamCard({ location }) {
   const theme = useTheme();
-  const { data, isLoading } = useGetUsersQuery({ location, isActive: true, limit: 1 }); // only the total is used
+  const { data, isLoading } = useGetUsersQuery({ officeLocation: location, isActive: true, limit: 1 }); // only the total is used
   const total = data?.data?.total ?? 0;
   if (location === 'none' && !total) return null;
   const name = teamName(location);

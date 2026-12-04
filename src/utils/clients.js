@@ -5,17 +5,19 @@ export const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 export const PAN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// Form state → request body, like the web ClientForm: trimmed, GST/PAN upper-cased, empty optionals dropped.
-export const clientBody = (f) => {
+// Form state → request body: trimmed, GST/PAN upper-cased. Empty optionals are dropped on create, but sent as null on
+// edit: JSON drops undefined, and the server keeps any field it doesn't receive, so a cleared value would stay.
+export const clientBody = (f, { editing = false } = {}) => {
   const t = (v) => String(v || '').trim();
+  const empty = editing ? null : undefined;
   return {
     brand: f.brand,
     companyName: t(f.companyName),
     contactPerson: t(f.contactPerson),
     email: t(f.email),
-    phone: t(f.phone) || undefined,
-    gstNumber: t(f.gstNumber).toUpperCase() || undefined,
-    panNumber: t(f.panNumber).toUpperCase() || undefined,
+    phone: t(f.phone) || empty,
+    gstNumber: t(f.gstNumber).toUpperCase() || empty,
+    panNumber: t(f.panNumber).toUpperCase() || empty,
     address: {
       street: t(f.street),
       city: t(f.city),

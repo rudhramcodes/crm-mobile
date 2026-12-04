@@ -20,7 +20,7 @@ export const userForm = (u) => ({
   password: '',
   role: u?.role || 'employee',
   phone: u?.phone || '',
-  location: u?.location || '',
+  officeLocation: u?.officeLocation || '',
   isActive: u?.isActive !== false,
   designation: u?.profile?.designation || '',
   dateOfJoining: dateInput(u?.profile?.dateOfJoining),
@@ -51,7 +51,7 @@ export const userFormError = (f, editing) => {
 export const userBody = (f, { editing, payroll }) => {
   const t = (v) => String(v || '').trim();
   const body = { name: t(f.name), email: t(f.email), role: f.role, phone: f.phone };
-  body.location = f.role === 'client' ? null : f.location || null; // clients aren't in location teams
+  body.officeLocation = f.role === 'client' ? null : f.officeLocation || null; // clients aren't in location teams
   if (!editing) body.password = f.password;
   if (editing) body.isActive = !!f.isActive;
   if (isStaffRole(f.role)) {
