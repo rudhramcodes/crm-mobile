@@ -7,10 +7,11 @@ import { Pressable } from './Pressable';
 import { Text } from './Text';
 import { ROLE_LABELS } from '@/constants';
 import { useTheme } from '@/constants/theme';
+import { usePersonLabel } from '@/hooks/usePersonLabel';
 import { formatCurrencyExact } from '@/utils/formatters';
 import { shortDate } from '@/utils/projects';
 
-const ROLE_VARIANT = { super_admin: 'primary', admin: 'info', manager: 'warning', employee: 'default', client: 'success' };
+const ROLE_VARIANT = { super_admin: 'primary', admin: 'info', team_lead: 'warning', hr: 'info', employee: 'default', client: 'success' };
 
 export const RoleBadge = ({ role }) => <Badge label={ROLE_LABELS[role] || role} variant={ROLE_VARIANT[role]} />;
 
@@ -18,6 +19,7 @@ export const RoleBadge = ({ role }) => <Badge label={ROLE_LABELS[role] || role} 
 // readOnly: not tappable (managers viewing a team can't open the edit form).
 export function UserRow({ user: u, showSalary, onDelete, readOnly }) {
   const theme = useTheme();
+  const { label } = usePersonLabel();
   const active = u.isActive !== false;
   const p = u.profile || {};
   const salary = u.compensation?.monthlyGrossSalary;
@@ -31,7 +33,7 @@ export function UserRow({ user: u, showSalary, onDelete, readOnly }) {
       <View className="flex-row items-center gap-3">
         <Avatar name={u.name} uri={u.avatar} size={36} />
         <View className="flex-1 gap-0.5">
-          <Text numberOfLines={1} className="font-body-semibold">{u.name}</Text>
+          <Text numberOfLines={1} className="font-body-semibold">{label(u)}</Text>
           <Text numberOfLines={1} className="text-sm text-muted">{u.email}</Text>
         </View>
         {!!onDelete && (

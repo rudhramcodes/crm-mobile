@@ -109,7 +109,7 @@ export default function Meetings() {
               size="sm"
               onPress={() => router.push("/meetings/new")}
             />
-          ) : me?.role === "employee" ? (
+          ) : ["employee", "hr"].includes(me?.role) ? (
             <Button
               title="Request"
               icon={Plus}

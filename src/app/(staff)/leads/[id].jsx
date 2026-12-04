@@ -7,7 +7,7 @@ import { Copy, Mail, MessageCircle, Pencil, Phone, RotateCcw, Trash2, UserCheck 
 import {
   Avatar, Button, Card, Chip, ConfirmDialog, DashboardState, Input, LeadStatusBadge, PageHeader, Pressable, Screen, Text, backTo, labelOf, openCommunity, showToast, useLeadStatus, usePullRefresh,
 } from '@/components';
-import { LEAD_BRANDS, LEAD_SOURCES, LEAD_STATUS } from '@/constants';
+import { LEAD_BRANDS, LEAD_SOURCES, LEAD_STATUS, ROLE_LABELS } from '@/constants';
 import { useAddLeadNoteMutation, useDeleteLeadMutation, useGetLeadByIdQuery, useRestoreLeadMutation } from '@/services/leadApi';
 import { useTheme } from '@/constants/theme';
 import { canWriteModule } from '@/utils/access';
@@ -16,7 +16,6 @@ import { clientIdOf, telLink, waLink } from '@/utils/leads';
 
 const Label = ({ children }) => <Text className="text-caption text-muted">{children}</Text>;
 const day = (d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-const roleName = { super_admin: 'Super admin', admin: 'Admin', manager: 'Manager', employee: 'Employee' };
 
 function Field({ label, value }) {
   if (!value) return null;
@@ -149,7 +148,7 @@ function LeadBody({ lead: l }) {
             <View className="flex-1 gap-0.5">
               <Text className="text-sm">
                 <Text className="font-body-semibold text-sm">{x.createdBy?.name || 'Someone'}</Text>
-                <Text className="text-sm text-muted">{x.createdBy?.role ? ` · ${roleName[x.createdBy.role] || x.createdBy.role}` : ''} · {day(x.createdAt)}</Text>
+                <Text className="text-sm text-muted">{x.createdBy?.role ? ` · ${ROLE_LABELS[x.createdBy.role] || x.createdBy.role}` : ''} · {day(x.createdAt)}</Text>
               </Text>
               <Text selectable>{x.text}</Text>
             </View>

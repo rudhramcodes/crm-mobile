@@ -21,7 +21,7 @@ export default function Projects() {
   const { typed, setTyped, search, setSearch } = useDebouncedSearch();
   const [stage, setStage] = useState('');
   const [brand, setBrand] = useState('');
-  const [mine, setMine] = useState(me.role === 'employee');
+  const [mine, setMine] = useState(['employee', 'hr'].includes(me.role));
 
   // Search as you type, once typing pauses.
 

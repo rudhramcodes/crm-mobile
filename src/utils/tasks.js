@@ -4,6 +4,7 @@ import * as Sharing from 'expo-sharing';
 import { TASK_PRIORITY, TASK_STATUS } from '@/constants';
 import { getPref, setPref } from './prefs';
 import { ymd } from './attendance';
+import { formatSpan } from './formatters';
 import { showWorkTimer } from '@/services/liveActivity';
 
 export const taskStatus = (v) => TASK_STATUS.find((s) => s.value === v) || TASK_STATUS[0];
@@ -18,16 +19,15 @@ export const isCreator = (task, user) => !!user?._id && idOf(task?.createdBy) ==
 export const reviewerOf = (task) => task?.reviewer || task?.createdBy;
 export const canReview = (task, user) => !!user?._id && idOf(reviewerOf(task)) === String(user._id);
 export const finishStatus = (task, user) => (canReview(task, user) ? 'done' : 'review');
-export const canManageTask = (task, user) => !!user?._id && (isCreator(task, user) || idOf(task?.reviewer) === String(user._id) || ['manager', 'admin', 'super_admin'].includes(user?.role));
+export const canManageTask = (task, user) => !!user?._id && (isCreator(task, user) || idOf(task?.reviewer) === String(user._id) || ['team_lead', 'hr', 'admin', 'super_admin'].includes(user?.role));
 export const isOnTask = (task, user) => !!user?._id && [task?.assignedTo, ...(task?.helpers || [])].some((p) => idOf(p) === String(user._id));
 export const canWorkTask = (task, user) => canManageTask(task, user) || isOnTask(task, user);
 
-// The 1-office-hour review clock, as words: "32 min left", "late by 1h 5m", "due 10:30 am, Tue".
+// The 1-office-hour review clock, as words: "32 min left", "late by 1h 5m" (days from 24h: "late by 2 days"), "due 10:30 am, Tue".
 export const reviewClock = (task, now = Date.now()) => {
   if (task?.status !== 'review' || !task.reviewDueAt) return null;
   const ms = new Date(task.reviewDueAt) - now;
-  const span = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m} min`);
-  if (ms < 0) return { late: true, label: `Review late by ${span(Math.max(1, Math.round(-ms / 60e3)))}` };
+  if (ms < 0) return { late: true, label: `Review late by ${formatSpan(Math.max(1, -ms / 60e3))}` };
   if (ms <= 61 * 60e3) return { late: false, label: `${Math.max(1, Math.round(ms / 60e3))} min left to review` };
   const due = new Date(task.reviewDueAt);
   return { late: false, label: `Review due ${due.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}, ${due.toLocaleDateString('en-IN', { weekday: 'short' })}` };
@@ -82,10 +82,19 @@ export const tasksCsv = (tasks) => {
   return [head.join(','), ...rows].join('\n');
 };
 
+// Task report rows (GET /tasks/report) as CSV, one line per person.
+export const reportCsv = (rows) => {
+  const head = ['Person', 'Assigned', 'Done', 'On time %', 'Late', 'Avg delay (days)', 'Reviews', 'Avg review (hours)', 'Hours logged', 'Hours estimated', 'Open', 'Overdue'];
+  const body = rows.map((r) => [
+    r.label || r.user?.name, r.assigned, r.done, r.onTimePct ?? '', r.late, r.avgDelayDays ?? '', r.reviews, r.avgReviewHours ?? '', r.hoursLogged, r.hoursEstimated, r.open, r.overdue,
+  ].map(cell).join(','));
+  return [head.join(','), ...body].join('\n');
+};
+
+export const shareCsv = (tasks) => shareCsvText(tasksCsv(tasks), `tasks-${ymd()}.csv`, 'Export tasks');
+
 // Phone: a real .csv through the share sheet. Web: a download.
-export async function shareCsv(tasks) {
-  const name = `tasks-${ymd()}.csv`;
-  const csv = tasksCsv(tasks);
+export async function shareCsvText(csv, name, dialogTitle) {
   if (Platform.OS === 'web') {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -97,7 +106,7 @@ export async function shareCsv(tasks) {
   if (file.exists) file.delete();
   file.create();
   file.writeSync(csv);
-  await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', dialogTitle: 'Export tasks', UTI: 'public.comma-separated-values-text' });
+  await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', dialogTitle, UTI: 'public.comma-separated-values-text' });
 }
 
 // One stopwatch at a time, stored as {taskId, title, startedAt} so it keeps counting while the app is closed.

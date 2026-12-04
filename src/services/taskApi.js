@@ -17,6 +17,22 @@ export const taskApi = api.injectEndpoints({
       transformResponse: (r) => r.data?.workload || {},
       providesTags: ['Task'],
     }),
+    // Task dashboard numbers for one scope (me | team | all), see server task.dashboard.js.
+    getTaskReport: builder.query({
+      query: (params) => ({ url: '/tasks/report', params }),
+      transformResponse: (r) => r.data,
+      providesTags: ['Task'],
+    }),
+    getTaskScorecard: builder.query({
+      query: (id) => `/tasks/report/${id}`,
+      transformResponse: (r) => r.data,
+      providesTags: ['Task'],
+    }),
+    getTaskDashboard: builder.query({
+      query: (params) => ({ url: '/tasks/dashboard', params }),
+      transformResponse: (r) => r.data,
+      providesTags: ['Task'],
+    }),
     getTaskById: builder.query({
       query: (id) => `/tasks/${id}`,
       providesTags: (result, error, id) => [{ type: 'Task', id }],
@@ -108,7 +124,7 @@ export const taskApi = api.injectEndpoints({
 });
 
 export const {
-  useGetWorkloadQuery,
+  useGetWorkloadQuery, useGetTaskDashboardQuery, useGetTaskReportQuery, useGetTaskScorecardQuery,
   useGetTasksQuery, useGetTaskByIdQuery, useCreateTaskMutation,
   useUpdateTaskMutation, useDeleteTaskMutation,
   useGetSubtasksQuery, useGetDependenciesQuery,

@@ -10,6 +10,7 @@ import {
 import { TASK_PRIORITY } from '@/constants';
 import { useDeleteTaskMutation, useGetTaskByIdQuery, useUpdateTaskMutation } from '@/services/taskApi';
 import { useEntityRoom } from '@/hooks/useEntityRoom';
+import { usePersonLabel } from '@/hooks/usePersonLabel';
 import { setViewing } from '@/services/push';
 import { useTheme } from '@/constants/theme';
 import { isAdmin, runAction, ymd } from '@/utils/attendance';
@@ -35,6 +36,7 @@ function useSynced(value) {
 function TaskBody({ task: t }) {
   const theme = useTheme();
   const me = useSelector((s) => s.auth.user);
+  const { label } = usePersonLabel();
   const [update] = useUpdateTaskMutation();
   const [del, d] = useDeleteTaskMutation();
   const [title, setTitle, titleFocus, titleDone] = useSynced(t.title);
@@ -103,8 +105,8 @@ function TaskBody({ task: t }) {
             <Pressable onPress={() => setPeople({ owner: t.assignedTo || null, helpers: t.helpers || [] })} disabled={!manage} accessibilityLabel={`Owner ${t.assignedTo?.name || 'none'}${t.helpers?.length ? `, ${t.helpers.length} helping` : ''}${manage ? '. Change' : ''}`} className="flex-row items-center gap-3">
               <Avatar name={t.assignedTo?.name || '?'} uri={t.assignedTo?.avatar} size={32} />
               <View className="flex-1">
-                <Text className="font-body-medium">{idOf(t.assignedTo) === me._id ? 'You' : t.assignedTo?.name || 'Unassigned'}</Text>
-                {!!t.helpers?.length && <Text className="text-sm text-muted" numberOfLines={1}>with {t.helpers.map((h) => (idOf(h) === me._id ? 'you' : h.name)).join(', ')}</Text>}
+                <Text className="font-body-medium">{idOf(t.assignedTo) === me._id ? 'You' : t.assignedTo ? label(t.assignedTo) : 'Unassigned'}</Text>
+                {!!t.helpers?.length && <Text className="text-sm text-muted" numberOfLines={1}>with {t.helpers.map((h) => (idOf(h) === me._id ? 'you' : label(h))).join(', ')}</Text>}
               </View>
               {manage && <Text className="font-body-semibold text-accent-ink">Change</Text>}
             </Pressable>
@@ -180,7 +182,7 @@ function TaskBody({ task: t }) {
             {t.recurring?.enabled && (
               <View className="flex-row items-center gap-2"><Repeat size={14} color={theme.muted} /><Text className="text-sm text-muted">Repeats {t.recurring.interval > 1 ? `every ${t.recurring.interval} ` : ''}{t.recurring.frequency}</Text></View>
             )}
-            <Text className="text-xs text-muted">Created by {t.createdBy?.name || 'someone'} on {new Date(t.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}{t.completedAt ? `, done ${new Date(t.completedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : ''}</Text>
+            <Text className="text-xs text-muted">Created by {t.createdBy ? label(t.createdBy) : 'someone'} on {new Date(t.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}{t.completedAt ? `, done ${new Date(t.completedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : ''}</Text>
           </Card>
           <Dependencies task={t} />
           <ActivityLog task={t} />

@@ -53,7 +53,8 @@ const day = (d) =>
 const roleName = {
   super_admin: "Super admin",
   admin: "Admin",
-  manager: "Manager",
+  team_lead: "Team Lead",
+  hr: "HR",
   employee: "Employee",
 };
 

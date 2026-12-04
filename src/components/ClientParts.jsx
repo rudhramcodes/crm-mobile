@@ -16,7 +16,7 @@ import { canWriteModule } from '@/utils/access';
 import { isAdmin } from '@/utils/attendance';
 import { telLink, waLink } from '@/utils/leads';
 
-const MANAGERS = ['super_admin', 'admin', 'manager'];
+const MANAGERS = ['super_admin', 'admin', 'team_lead'];
 // Web rules: managers+ create/edit/invite/change status, admins delete, managers+ schedule meetings.
 export const clientAccess = (u) => {
   const write = canWriteModule(u, 'clients');
