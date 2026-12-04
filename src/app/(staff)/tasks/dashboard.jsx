@@ -25,7 +25,12 @@ export default function TaskDashboard() {
   const [team, setTeam] = useState(null);
   const q = useGetTaskDashboardQuery({ scope: scope || undefined, team: scope === 'team' && team ? team : undefined });
   const refreshControl = usePullRefresh(q.refetch);
-  const d = q.data;
+  // Same as the report: read only off objects that always exist, so an odd response shows the error state, never crashes.
+  const raw = q.data;
+  const d = raw?.kpis && raw.alerts && Array.isArray(raw.days)
+    ? { ...raw, workload: Array.isArray(raw.workload) ? raw.workload.filter((w) => w?.user?._id) : [], teams: Array.isArray(raw.teams) ? raw.teams : [] }
+    : null;
+  const bad = !!raw && !d;
   const current = scope || d?.scope;
 
   const scopes = [
@@ -64,7 +69,7 @@ export default function TaskDashboard() {
         </ScrollView>
       )}
 
-      {q.isLoading || q.isError ? <DashboardState isLoading={q.isLoading} isError={q.isError} refetch={q.refetch} /> : (
+      {!d || q.isError ? <DashboardState isLoading={!bad && q.isLoading} isError={q.isError || bad} refetch={q.refetch} /> : (
         <>
           {!!d.team && <Text className="-mt-2 text-sm text-muted">{d.team.name} · their work, plus work they gave others</Text>}
           {current === 'me' && <Text className="-mt-2 text-sm text-muted">Your work, plus work you gave others</Text>}
