@@ -14,7 +14,7 @@ import { isAdmin } from '@/utils/attendance';
 import { telLink, waLink } from '@/utils/leads';
 import { FREELANCER_STATUS, formatRate, headlineRate } from '@/utils/freelancers';
 
-const MANAGERS = ['super_admin', 'admin', 'manager'];
+const MANAGERS = ['super_admin', 'admin', 'team_lead'];
 // Server rules: managers+ view/create/edit/change status; admins archive and hard delete.
 export const freelancerAccess = (u) => {
   const write = canWriteModule(u, 'freelancers');

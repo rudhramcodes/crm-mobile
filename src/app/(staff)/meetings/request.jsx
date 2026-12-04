@@ -12,7 +12,7 @@ import { START_SLOTS } from "@/utils/meetings";
 import { toDisplay } from "@/utils/time";
 
 // Only people who can schedule meetings can take a request.
-const SCHEDULERS = ["super_admin", "admin", "manager"];
+const SCHEDULERS = ["super_admin", "admin", "team_lead"];
 const textArea = { height: 96, paddingTop: 14, textAlignVertical: "top" };
 
 // Employees can't schedule meetings, so they ask an admin or manager. The assignee gets a notification that opens
@@ -28,7 +28,7 @@ export default function RequestMeeting() {
   // One request per role (the server filters by a single role), so the list never stops at the first 100 people.
   const superQ = useGetUsersQuery({ isActive: true, role: "super_admin", limit: 100 });
   const adminQ = useGetUsersQuery({ isActive: true, role: "admin", limit: 100 });
-  const managerQ = useGetUsersQuery({ isActive: true, role: "manager", limit: 100 });
+  const managerQ = useGetUsersQuery({ isActive: true, role: "team_lead", limit: 100 });
   const userQs = [superQ, adminQ, managerQ];
   const usersLoading = userQs.some((q) => q.isLoading);
   const usersFailed = userQs.some((q) => q.isError);

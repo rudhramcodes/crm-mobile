@@ -245,7 +245,7 @@ Your **role on a task** matters more than your job title:
 | **Helpers** | People helping the owner. They can do everything the owner can. |
 | **Creator** | Whoever made the task. Reviews it unless review was handed to someone else. |
 | **Reviewer** | Checks the work and marks it Done. The creator, unless handed over. |
-| **Task managers** | The creator, the reviewer, and anyone with the **Manager**, **Admin** or **Super admin** role. |
+| **Task managers** | The creator, the reviewer, and anyone with the **Team Lead**, **HR**, **Admin** or **Super admin** role. |
 | **Other staff** | Employees who aren't on the task. |
 | **Client** | The client user linked to the task's project. |
 
@@ -253,7 +253,7 @@ Your **role on a task** matters more than your job title:
 
 | Action | Owner / helpers | Task managers | Other staff | Client |
 |---|---|---|---|---|
-| See the task | ✅ | ✅ | ✅ | ✅ own projects only, without internal history, time logs, review notes or emails |
+| See the task | ✅ | ✅ | only on their projects (see 7.2) | ✅ own projects only, without internal history, time logs, review notes or emails |
 | Chat, photos, PDFs | ✅ | ✅ | ✅ | ✅ (staff see "The client can read this chat") |
 | Delete a chat message | own | own (admins: any) | own | own |
 | Follow (get updates) | already get them | already get them | ✅ | — |
@@ -305,3 +305,67 @@ Never the person who did the action.
 | Task deleted | everyone who was on it | — |
 
 Tapping any of these opens the task itself (clients: the portal's task page). A task you're already looking at doesn't buzz.
+
+---
+
+## 7. Task dashboard, team leads and HR (D1–D5)
+
+Goal: admins, HR and team leads see who is doing what, what is late and what is coming, and give out work fairly.
+
+### 7.1 Roles
+
+| Role (stored value) | Shown as | What it is |
+|---|---|---|
+| `super_admin`, `admin` | Super admin, Admin | Everything |
+| `team_lead` | **Team Lead** | Leads a department or brand team. Was `manager` until Dec 2026: run `node scripts/renameManagerToTeamLead.mjs --apply` once on each database |
+| `hr` | **HR** | Staff access everywhere (server `authorize` lets `hr` in wherever `employee` is), plus attendance/leave management, teams, and every task |
+| `employee` | Employee | Own work |
+
+Teams are departments (IT, HR) or brand teams (`Team.kind`). The team's **lead** sees and manages every task of its members. "Head of IT" is a designation, not a role.
+
+### 7.2 Who sees which task (server `visibleFilter`, `task.service.js`)
+
+| Who | Sees | Gives work to |
+|---|---|---|
+| Super admin, Admin, HR | All tasks | Anyone |
+| Team lead | Own tasks + tasks owned, helped on or made by members of the teams they lead + own projects | Anyone (other teams directly, no approval) |
+| Employee | Tasks they own, help on, made, review or follow + tasks of projects they're on | Only themselves |
+
+Every `/tasks/:id` route answers 404 for a task outside your view. The list, bulk changes and the web app follow the same rule.
+
+### 7.3 Build order
+
+| Phase | What | Status |
+|---|---|---|
+| **D1** | `hr` role, Team Lead label, `Team.kind`, task visibility, employees give work only to themselves | ✅ Dec 2026 |
+| **D2** | Dashboard: `GET /tasks/dashboard?scope=me\|team\|all&team=` (`task.dashboard.js`). App: Tasks tab → chart button → scope chips (Mine / My team / Company), KPI tiles, needs-attention list, 7-day deadline strip, who-has-what, team comparison (admin/HR). Every number opens `/tasks/filtered` | ✅ Dec 2026 |
+| **D3** | Escalation: overdue +1 day → team lead + assigner, +3 days → admins. Late review → reviewer's team lead, then admin. Monday 9 am digest push to each lead. `jobs/taskEscalation.job.js`: overdue daily 10:00 IST (`overdueLevel`/`overdueFor` on the task, a new due date restarts it), digest Mondays 09:00 IST (one line from the team dashboard, tap opens it). Late review: `taskReview.job.js` now adds the reviewer's team lead | ✅ Dec 2026 |
+| **D4** | Task report per person and team: assigned, done, on-time %, average delay, average review time, hours vs estimate; person scorecard with 8-week trend; CSV export. `GET /tasks/report?from&to&team`, `GET /tasks/report/:userId` (`task.report.js`). App: Dashboard → **Report** → person → scorecard | ✅ Dec 2026 |
+| **D5** | Rebalance: select tasks, reassign together (history + both told); workload hint in the people picker. App: long-press tasks (Tasks tab or any dashboard list) → **Move to someone else** → picker shows "3 open, 1 overdue" per person. Server: existing `PATCH /tasks/bulk` with `assignedTo` | ✅ Dec 2026 |
+
+**Names everywhere**: `personLabel` (`src/utils/users.js`) shows "Faizal Shaikh (TL · IT Department)", "Prashant Kanvinde (HR)", or a member's team name, from the teams list. Used in people pickers, task detail, users list, account card and Teams. Teams screen starts with **My team**: a lead sees their people, a member sees their lead.
+
+**D5 notes**
+- Rebalance flow: Dashboard → "Who has what" → tap the busiest person → long-press their tasks → Move to someone else → pick a person with room.
+- Each task gets an "assigned" history entry; the new owner gets "Task assigned", the old owner "Task moved". Only tasks you can manage move; the rest are skipped with a count. Employees don't see Move (they can only give work to themselves).
+- Moves run one task after another on the server: if one fails midway, the ones before it stay moved.
+
+**D4 notes**
+- Lives under Tasks (not the admin-only Reports tab) so leads and HR can open it. Admins/HR: everyone or one team. Lead: their teams. Employee: only their own row.
+- Report counts a person's **own** tasks (owner), not helper work. "Assigned" = given to them in the period; "Done" = finished in the period; late = finished after the IST due day ended.
+- Review time = request for review → approved, credited to the reviewer; approving your own task is not counted.
+- PDF export skipped: CSV opens in Excel / Sheets. Add PDF if someone needs a printable copy.
+
+**D3 notes**
+- Overdue alerts skip tasks in review (the review job handles those) and never go to the owner (they already got "due soon").
+- Overdue: "1 day late" means the morning after the due date. A task first seen 3+ days late tells leads, assigner and admins at once.
+- Digest is skipped for a lead whose team has nothing open and nothing done this week.
+
+**D2 notes**
+- A task counts for everyone who owns it, helps on it **or gave it**. Faizal gives Pooja "50 images": it shows in Faizal's Mine, in IT Department and in Panigrahna Team. "Who has what" still counts only owners and helpers, so the load stays with the doer's team.
+- Tapping a number opens the same tasks: `GET /tasks?involves=<me>` (Mine) and `GET /tasks?team=<id>[,<id>]` (team) use the same rule.
+
+**D1 notes**
+- Before going live: set up the teams and their leads. A team lead with no team now sees only their own work, where a manager used to see all tasks.
+- HR is added to the attendance manager routes (records, corrections, reports, leave approvals) on server, web and app.
+- Task quick add by an employee with `@someone` is refused by the server with a plain message. The full form hides the people picker for employees.

@@ -113,3 +113,12 @@ export function formatCompactCurrency(amount) {
   const [div, unit] = Math.abs(n) >= 1e7 ? [1e7, 'Cr'] : Math.abs(n) >= 1e5 ? [1e5, 'L'] : Math.abs(n) >= 1e3 ? [1e3, 'K'] : [1, ''];
   return `₹${Number((n / div).toFixed(div === 1 ? 0 : div === 1e3 ? 1 : 2))}${unit}`;
 }
+
+// A wait in minutes as words: "45 min", "3h 20m", then whole days from 24 hours on ("2 days").
+export function formatSpan(minutes) {
+  const m = Math.max(0, Math.round(minutes));
+  if (m < 60) return `${m} min`;
+  if (m < 1440) return m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m / 60}h`;
+  const days = Math.floor(m / 1440);
+  return `${days} ${days === 1 ? 'day' : 'days'}`;
+}

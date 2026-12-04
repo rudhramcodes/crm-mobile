@@ -22,6 +22,7 @@ import {
   useRemoveDependencyMutation, useRemoveTimeEntryMutation, useUpdateChecklistItemMutation, useUpdateTaskMutation,
 } from '@/services/taskApi';
 import { useTheme } from '@/constants/theme';
+import { usePersonLabel } from '@/hooks/usePersonLabel';
 import { hms, runAction } from '@/utils/attendance';
 import { formatHours, getTimeAgo } from '@/utils/formatters';
 import { canManageTask, canReview, canWorkTask, getStopwatch, idOf, reviewClock, reviewerOf, setStopwatch, taskStatus } from '@/utils/tasks';
@@ -326,6 +327,7 @@ const reviewFiles = (t) => {
 // The review loop on one card: the doer sends it, the reviewer approves or sends it back, the clock shows the 1-hour promise.
 export function ReviewPanel({ task: t }) {
   const theme = useTheme();
+  const { label } = usePersonLabel();
   const me = useSelector((s) => s.auth.user);
   const [update, u] = useUpdateTaskMutation();
   const [handing, setHanding] = useState(false);
@@ -358,7 +360,7 @@ export function ReviewPanel({ task: t }) {
         <Avatar name={reviewer?.name || '?'} uri={reviewer?.avatar} size={32} />
         <View className="flex-1">
           <Text className="text-caption text-muted">IN REVIEW</Text>
-          <Text className="font-body-semibold">{mine ? 'You review this' : `${reviewer?.name || 'The creator'} reviews this`}</Text>
+          <Text className="font-body-semibold">{mine ? 'You review this' : `${reviewer ? label(reviewer) : 'The creator'} reviews this`}</Text>
         </View>
       </View>
       {!!clock && (

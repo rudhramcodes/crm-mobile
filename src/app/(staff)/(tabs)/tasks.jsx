@@ -3,7 +3,7 @@ import { ActivityIndicator, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { router } from 'expo-router';
 import { useSelector } from 'react-redux';
-import { ListTodo, Plus, Search, SlidersHorizontal } from 'lucide-react-native';
+import { BarChart3, ListTodo, Plus, Search, SlidersHorizontal } from 'lucide-react-native';
 import {
   BulkBar, Button, DashboardState, EmptyState, FilterPanel, Heading, Input, ListView, MyDayView, Pressable, SELECT_HINT_KEY, Screen, SelectHint, SwipeIntro, Tabs, Text, usePullRefresh,
 } from '@/components';
@@ -66,6 +66,9 @@ export default function TasksTab() {
           <Text className="text-sm text-muted">{day ? `${total} on my plate` : `${total} ${total === 1 ? 'task' : 'tasks'}`}</Text>
           <Heading>Tasks</Heading>
         </View>
+        <Pressable onPress={() => router.push('/tasks/dashboard')} accessibilityLabel="Task dashboard" className="h-11 w-11 items-center justify-center rounded-full bg-surface-2">
+          <BarChart3 size={20} color={theme.ink} />
+        </Pressable>
         <Button title="New" icon={Plus} size="sm" onPress={() => router.push('/tasks/new')} />
       </View>
 

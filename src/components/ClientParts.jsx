@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
-import { Mail, MessageCircle, Phone, Trash2, X } from 'lucide-react-native';
+import { Mail, MessageCircle, Phone, X } from 'lucide-react-native';
 import { Avatar } from './Avatar';
 import { Badge } from './Badge';
 import { Input } from './Input';
@@ -13,14 +13,13 @@ import { ZoomLink } from './ZoomLink';
 import { BRANDS, CLIENT_STATUS } from '@/constants';
 import { useTheme } from '@/constants/theme';
 import { canWriteModule } from '@/utils/access';
-import { isAdmin } from '@/utils/attendance';
 import { telLink, waLink } from '@/utils/leads';
 
-const MANAGERS = ['super_admin', 'admin', 'manager'];
-// Web rules: managers+ create/edit/invite/change status, admins delete, managers+ schedule meetings.
+const MANAGERS = ['super_admin', 'admin', 'team_lead'];
+// Web rules: managers+ create/edit/invite/change status, super admin deletes, managers+ schedule meetings.
 export const clientAccess = (u) => {
   const write = canWriteModule(u, 'clients');
-  return { manage: write && MANAGERS.includes(u?.role), remove: write && isAdmin(u), meet: MANAGERS.includes(u?.role) };
+  return { manage: write && MANAGERS.includes(u?.role), remove: write && u?.role === 'super_admin', meet: MANAGERS.includes(u?.role) };
 };
 
 export const brandLabel = (v) => BRANDS.find((b) => b.value === v)?.label || v || '';
@@ -69,22 +68,22 @@ export function ClientField({ value, onChange, error }) {
   );
 }
 
-function IconAction({ icon: Icon, label, onPress, color }) {
+function IconAction({ icon: Icon, label, onPress }) {
   const theme = useTheme();
   return (
     <Pressable onPress={onPress} accessibilityLabel={label} hitSlop={4} className="h-9 w-9 items-center justify-center rounded-full bg-surface-2">
-      <Icon size={16} color={color || theme.ink} />
+      <Icon size={16} color={theme.ink} />
     </Pressable>
   );
 }
 
 // Company, contact person, venture, client ID / GST, status, and quick contact (the web's mobile card).
-export function ClientRow({ client: c, onDelete }) {
-  const theme = useTheme();
+// Delete lives on the detail screen only, so a stray tap in the list can't remove a client.
+export function ClientRow({ client: c }) {
   return (
     <ZoomLink href={`/clients/${c._id}`}>
       <Pressable
-        accessibilityLabel={`${c.companyName}, ${c.contactPerson || ''}, ${c.status}`}
+        accessibilityLabel={`${c.companyName}, ${c.contactPerson || ''}, ${c.isDeleted ? 'deleted' : c.status}`}
         className="gap-3 rounded-3xl border border-line bg-surface p-4"
       >
         <View className="flex-row items-center gap-3">
@@ -103,7 +102,7 @@ export function ClientRow({ client: c, onDelete }) {
           </View>
         </View>
         <View className="flex-row flex-wrap items-center gap-2">
-          <ClientStatusBadge status={c.status} />
+          {c.isDeleted ? <Badge label="Deleted" variant="danger" /> : <ClientStatusBadge status={c.status} />}
           {!!c.clientId && <Text className="font-body-medium text-xs tabular-nums text-muted">{c.clientId}</Text>}
           {!!c.gstNumber && <Text className="text-xs tabular-nums text-muted">GST {c.gstNumber}</Text>}
         </View>
@@ -111,8 +110,6 @@ export function ClientRow({ client: c, onDelete }) {
           {!!c.phone && <IconAction icon={Phone} label={`Call ${c.companyName}`} onPress={() => contactClient(c, 'call')} />}
           {!!c.phone && <IconAction icon={MessageCircle} label={`WhatsApp ${c.companyName}`} onPress={() => contactClient(c, 'whatsapp')} />}
           {!!c.email && <IconAction icon={Mail} label={`Email ${c.companyName}`} onPress={() => contactClient(c, 'email')} />}
-          <View className="flex-1" />
-          {!!onDelete && <IconAction icon={Trash2} label={`Delete ${c.companyName}`} color={theme.danger} onPress={() => onDelete(c)} />}
         </View>
       </Pressable>
     </ZoomLink>

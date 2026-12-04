@@ -10,15 +10,18 @@ import { Text } from './Text';
 import { useGetUsersQuery } from '@/services/userApi';
 import { useGetWorkloadQuery } from '@/services/taskApi';
 import { useGetTeamsQuery } from '@/services/teamApi';
+import { personLabel } from '@/utils/users';
 import { useTheme } from '@/constants/theme';
 
 // Type a name, tap a match. Clients are left out: they have no attendance and can't own tasks.
-// onCancel adds a Cancel link, so an opened picker is never a dead end.
-export function UserPicker({ label = 'Employee', onPick, onCancel }) {
+// onCancel adds a Cancel link, so an opened picker is never a dead end. showLoad: "3 open, 1 overdue" instead of the email.
+export function UserPicker({ label = 'Employee', onPick, onCancel, showLoad }) {
   const theme = useTheme();
   const [q, setQ] = useState('');
   const { data, isFetching } = useGetUsersQuery({ search: q.trim() || undefined, isActive: true, limit: 20 });
   const people = (data?.data?.users || []).filter((u) => u.role !== 'client').slice(0, 8);
+  const teams = useGetTeamsQuery().data || [];
+  const load = useGetWorkloadQuery(undefined, { skip: !showLoad }).data || {};
   return (
     <View className="gap-2">
       <Input label={label} value={q} onChangeText={setQ} placeholder="Search by name" autoCapitalize="none" right={<Search size={18} color={theme.muted} />} />
@@ -26,8 +29,8 @@ export function UserPicker({ label = 'Employee', onPick, onCancel }) {
         <Pressable key={u._id} onPress={() => onPick(u)} accessibilityLabel={`Pick ${u.name}`} className="flex-row items-center gap-3 rounded-2xl bg-surface-2 px-3 py-2.5">
           <Avatar name={u.name} uri={u.avatar} size={32} />
           <View className="flex-1">
-            <Text className="font-body-medium">{u.name}</Text>
-            <Text numberOfLines={1} className="text-xs text-muted">{u.email}</Text>
+            <Text className="font-body-medium">{personLabel(u, teams)}</Text>
+            <Text numberOfLines={1} className="text-xs text-muted tabular-nums">{showLoad ? workloadText(load[u._id]) : u.email}</Text>
           </View>
         </Pressable>
       ))}
@@ -75,7 +78,7 @@ export function PeoplePicker({ owner, helpers = [], onChange }) {
         <View key={p._id} className="flex-row items-center gap-3 rounded-2xl bg-surface-2 py-2 pl-3 pr-1">
           <Avatar name={p.name} uri={p.avatar} size={32} />
           <View className="flex-1">
-            <Text className="font-body-medium">{p.name}{p._id === me._id ? ' (me)' : ''}</Text>
+            <Text className="font-body-medium">{personLabel(p, teams)}{p._id === me._id ? ' · me' : ''}</Text>
             <Text className="text-xs text-muted">{i === 0 ? 'Owner' : 'Helper'} · {workloadText(load[p._id])}</Text>
           </View>
           <Pressable
@@ -101,7 +104,7 @@ export function PeoplePicker({ owner, helpers = [], onChange }) {
         <Pressable key={u._id} onPress={() => { set([...chosen, u]); setQ(''); }} accessibilityLabel={`Add ${u.name}`} className="flex-row items-center gap-3 rounded-2xl px-3 py-2">
           <Avatar name={u.name} uri={u.avatar} size={32} />
           <View className="flex-1">
-            <Text className="font-body-medium">{u.name}</Text>
+            <Text className="font-body-medium">{personLabel(u, teams)}</Text>
             {hint(u._id)}
           </View>
         </Pressable>

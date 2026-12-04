@@ -7,11 +7,11 @@ import { idOf } from './tasks';
 // - admins edit any project; a manager edits projects they own or are on the team of
 // - everyone on staff can see every project and add tasks to it
 // A module set to read-only in Settings turns all of it off, as on the web.
-export const canCreateProject = (u) => canWriteModule(u, 'projects') && ['manager', 'admin', 'super_admin'].includes(u?.role);
+export const canCreateProject = (u) => canWriteModule(u, 'projects') && ['team_lead', 'admin', 'super_admin'].includes(u?.role);
 export const canEditProject = (p, u) => {
   if (!canWriteModule(u, 'projects')) return false;
   if (['admin', 'super_admin'].includes(u?.role)) return true;
-  if (u?.role !== 'manager') return false;
+  if (u?.role !== 'team_lead') return false;
   return idOf(p?.ownerId) === String(u._id) || (p?.teamMembers || []).some((m) => idOf(m.user) === String(u._id));
 };
 

@@ -15,6 +15,7 @@ import { isQuietOn, isSoundOn, playNotificationSound, setQuietOn, setSoundOn } f
 import { hasPush, isPushOn, pushPermission, registerPush, setPrimerChoice, setPushOn, showLocalNotification, unregisterPush } from '@/services/push';
 import { ROLE_LABELS } from '@/constants';
 import { useTheme } from '@/constants/theme';
+import { usePersonLabel } from '@/hooks/usePersonLabel';
 
 export function Toggle({ value, onValueChange, label }) {
   const theme = useTheme();
@@ -126,6 +127,7 @@ export function PhoneSettings({ test }) {
 export function AccountSettings({ compact }) {
   const dispatch = useDispatch();
   const user = useSelector((s) => s.auth.user);
+  const { tag } = usePersonLabel();
 
   if (compact) {
     return (
@@ -137,7 +139,7 @@ export function AccountSettings({ compact }) {
             <View className="flex-1">
               <Text className="font-body-semibold" numberOfLines={1}>{user.name}</Text>
               <Text className="text-sm text-muted" numberOfLines={1}>{user.email}</Text>
-              <Text className="text-caption uppercase text-accent-ink">{ROLE_LABELS[user.role] ?? user.role}</Text>
+              <Text className="text-caption uppercase text-accent-ink">{tag(user) || ROLE_LABELS[user.role] || user.role}</Text>
             </View>
           </View>
           <ListRow icon={LogOut} label="Sign out" danger onPress={() => confirmSignOut(dispatch)} />
@@ -153,7 +155,7 @@ export function AccountSettings({ compact }) {
         <View className="flex-1">
           <Text className="font-body-semibold text-lg" numberOfLines={1}>{user.name}</Text>
           <Text className="text-sm text-muted" numberOfLines={1}>{user.email}</Text>
-          <Text className="text-caption uppercase text-accent-ink">{ROLE_LABELS[user.role] ?? user.role}</Text>
+          <Text className="text-caption uppercase text-accent-ink">{tag(user) || ROLE_LABELS[user.role] || user.role}</Text>
         </View>
       </Card>
       <View>

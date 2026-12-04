@@ -1,5 +1,5 @@
 import {
-  AlarmClock, AlertCircle, AlertTriangle, ArrowRightCircle, AtSign, Bell, Calendar, CalendarCheck, CalendarClock, CalendarPlus,
+  AlarmClock, AlertCircle, BarChart3, AlertTriangle, ArrowRightCircle, AtSign, Bell, Calendar, CalendarCheck, CalendarClock, CalendarPlus,
   CalendarX, CheckSquare, CircleCheck, ClipboardCheck, Clock, CreditCard, Eye, FileText, FolderKanban, Hourglass,
   MessageCircle, MessageSquare, PenLine, Plane, Receipt, Repeat, Trash2, Undo2, UserPlus, Users,
 } from 'lucide-react-native';
@@ -14,6 +14,8 @@ export const NOTIFICATION_CONFIG = {
   task_review_requested: { icon: Eye, tone: 'accent', label: 'Review' },
   task_review_reminder: { icon: Hourglass, tone: 'accent', label: 'Review' },
   task_review_late: { icon: AlarmClock, tone: 'danger', label: 'Review' },
+  task_overdue: { icon: AlarmClock, tone: 'danger', label: 'Task' },
+  task_digest: { icon: BarChart3, tone: 'sand', label: 'Tasks' },
   task_changes_requested: { icon: PenLine, tone: 'accent', label: 'Task' },
   task_approved: { icon: CircleCheck, tone: 'success', label: 'Task' },
   task_reassigned: { icon: Users, tone: 'sand', label: 'Task' },

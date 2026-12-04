@@ -1,8 +1,8 @@
 // Self-check for the user form helpers: `node src/utils/users.check.js`
 import assert from 'node:assert/strict';
-import { isStaffRole, userBody, userForm, userFormError } from './users.js';
+import { isStaffRole, personLabel, personTag, userBody, userForm, userFormError } from './users.js';
 
-assert.equal(isStaffRole('manager'), true);
+assert.equal(isStaffRole('team_lead'), true);
 assert.equal(isStaffRole('super_admin'), false);
 assert.equal(isStaffRole('client'), false);
 
@@ -35,3 +35,15 @@ assert.equal(u.isActive, false);
 assert.equal(u.monthlyGrossSalary, '0');
 assert.match(u.dateOfJoining, /^2026-01-0[45]$/); // local-time date, as on the web
 console.log('users.check: ok');
+
+// personTag / personLabel
+const teams = [
+  { _id: 't1', name: 'IT Department', lead: { _id: 'faizal', role: 'super_admin' }, members: [{ _id: 'faizal', role: 'super_admin' }, { _id: 'ashif', role: 'employee' }] },
+  { _id: 't2', name: 'Aghori', lead: { _id: 'niyati' }, members: [{ _id: 'niyati', role: 'team_lead' }] },
+];
+assert.equal(personLabel({ _id: 'faizal', name: 'Faizal Shaikh', role: 'super_admin' }, teams), 'Faizal Shaikh (TL · IT Department)');
+assert.equal(personLabel({ _id: 'niyati', name: 'Niyati Thakar' }, teams), 'Niyati Thakar (TL · Aghori)');
+assert.equal(personLabel({ _id: 'p', name: 'Prashant Kanvinde', role: 'hr' }, teams), 'Prashant Kanvinde (HR)');
+assert.equal(personTag({ _id: 'ashif', name: 'Ashif' }, teams), 'IT Department'); // role from the team list
+assert.equal(personLabel({ _id: 'x', name: 'New Joinee', role: 'employee' }, teams), 'New Joinee');
+console.log('personTag: ok');

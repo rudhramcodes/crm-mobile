@@ -37,10 +37,20 @@ export const clientApi = api.injectEndpoints({
       ],
     }),
 
+    // Soft delete: the client leaves lists and pickers; its projects, invoices and meetings keep it.
     deleteClient: builder.mutation({
       query: (id) => ({
         url: `/clients/${id}`,
         method: 'DELETE',
+      }),
+      invalidatesTags: ['Client'],
+    }),
+
+    // Super admin only. A 409 "A deleted client has this GST number" carries errors[0].deletedClientId for them.
+    restoreClient: builder.mutation({
+      query: (id) => ({
+        url: `/clients/${id}/restore`,
+        method: 'POST',
       }),
       invalidatesTags: ['Client'],
     }),
@@ -59,5 +69,6 @@ export const {
   useCreateClientMutation,
   useUpdateClientMutation,
   useDeleteClientMutation,
+  useRestoreClientMutation,
   useGetClientStatsQuery,
 } = clientApi;
