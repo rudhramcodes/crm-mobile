@@ -21,7 +21,7 @@ import { dayOf, meetingBrand, monthRange } from '@/utils/meetings';
 import { toDisplay } from '@/utils/time';
 import { cn } from '@/utils/cn';
 
-const MANAGERS = ['super_admin', 'admin', 'manager'];
+const MANAGERS = ['super_admin', 'admin', 'team_lead'];
 // Web rules: managers+ create/edit/change status/handle action items, admins delete, all staff write notes.
 export const meetingAccess = (u) => ({ manage: MANAGERS.includes(u?.role), remove: isAdmin(u) });
 

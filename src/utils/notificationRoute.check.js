@@ -36,3 +36,4 @@ assert.equal(staffRoute({ type: 'system', link: '/portal/projects/p1' }), '/noti
 assert.equal(appPath('//evil.com/x'), null);
 assert.equal(appPath(''), null);
 console.log('notificationRoute: all checks passed');
+assert.equal(staffRoute({ type: 'task_digest', link: '/tasks/dashboard' }), '/tasks/dashboard');

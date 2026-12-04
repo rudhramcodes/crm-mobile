@@ -4,7 +4,10 @@ const PAYROLL_EMAILS = ['jaimishchhowala@rudhramenterprises.com'];
 export const canWriteModule = (user, module) => Boolean(user) && !user.readOnlyModules?.includes(module);
 
 // Same rule as the server: plain employees reach leads only through a read-only grant.
-export const canReadLeads = (user) => Boolean(user) && (user.role !== 'employee' || !!user.readOnlyModules?.includes('leads'));
+// HR gets what employees get (and the server adds attendance, teams and tasks on top).
+const isStaffOnly = (user) => ['employee', 'hr'].includes(user?.role);
+
+export const canReadLeads = (user) => Boolean(user) && (!isStaffOnly(user) || !!user.readOnlyModules?.includes('leads'));
 
 export const canAccessPayroll = (user) => {
   if (!user) return false;
@@ -12,14 +15,14 @@ export const canAccessPayroll = (user) => {
   return PAYROLL_EMAILS.includes(String(user.email || '').trim().toLowerCase());
 };
 
-const isSalesPerson = (user) => ['super_admin', 'admin', 'manager'].includes(user.role)
+const isSalesPerson = (user) => ['super_admin', 'admin', 'team_lead'].includes(user.role)
   || [user.department, user.profile?.department].some((d) => d?.toLowerCase() === 'sales');
 
 // Same rules as the web sidebar: role, payroll access, and leads/clients only for sales (or read-only access).
 export const canSeeNavItem = (user, item) => {
-  if (!user || !item.roles.includes(user.role)) return false;
+  if (!user || !(item.roles.includes(user.role) || (user.role === 'hr' && item.roles.includes('employee')))) return false;
   if (item.payrollOnly && !canAccessPayroll(user)) return false;
-  if ((item.path === '/leads' || item.path === '/clients') && user.role === 'employee' && !isSalesPerson(user)
+  if ((item.path === '/leads' || item.path === '/clients') && isStaffOnly(user) && !isSalesPerson(user)
     && !user.readOnlyModules?.includes(item.path.slice(1))) return false;
   return true;
 };

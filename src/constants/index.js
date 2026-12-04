@@ -22,7 +22,8 @@ import {
 export const ROLES = {
   SUPER_ADMIN: 'super_admin',
   ADMIN: 'admin',
-  MANAGER: 'manager',
+  TEAM_LEAD: 'team_lead', // shown as "Team Lead"
+  HR: 'hr',
   EMPLOYEE: 'employee',
   CLIENT: 'client',
 };
@@ -30,7 +31,7 @@ export const ROLES = {
 // Office a person works from (server LOCATIONS); teams are grouped by it.
 export const LOCATIONS = ['Surat', 'Mumbai', 'Delhi'];
 
-export const ROLE_LABELS = { super_admin: 'Super admin', admin: 'Admin', manager: 'Manager', employee: 'Employee' };
+export const ROLE_LABELS = { super_admin: 'Super admin', admin: 'Admin', team_lead: 'Team Lead', hr: 'HR', employee: 'Employee' };
 
 export const LEAD_STATUS = [
   { value: 'new', label: 'New', color: 'bg-sand text-brown' },
@@ -199,24 +200,24 @@ export const LEAD_SOURCES = [
 
 // `href` overrides where a row goes (Dashboard is the Home tab).
 export const NAV_ITEMS = [
-  { label: 'Dashboard', path: '/dashboard', href: '/', icon: LayoutDashboard, roles: ['super_admin', 'admin', 'manager', 'employee'] },
-  { label: 'Leads', path: '/leads', icon: Users, roles: ['super_admin', 'admin', 'manager', 'employee'] },
-  { label: 'Clients', path: '/clients', icon: UserCheck, roles: ['super_admin', 'admin', 'manager', 'employee'] },
-  { label: 'Meetings', path: '/meetings', icon: Calendar, roles: ['super_admin', 'admin', 'manager', 'employee'] },
-  { label: 'Projects', path: '/projects', icon: FolderKanban, roles: ['super_admin', 'admin', 'manager', 'employee'] },
-  { label: 'Tasks', path: '/tasks', icon: ListTodo, roles: ['super_admin', 'admin', 'manager', 'employee'] },
+  { label: 'Dashboard', path: '/dashboard', href: '/', icon: LayoutDashboard, roles: ['super_admin', 'admin', 'team_lead', 'employee'] },
+  { label: 'Leads', path: '/leads', icon: Users, roles: ['super_admin', 'admin', 'team_lead', 'employee'] },
+  { label: 'Clients', path: '/clients', icon: UserCheck, roles: ['super_admin', 'admin', 'team_lead', 'employee'] },
+  { label: 'Meetings', path: '/meetings', icon: Calendar, roles: ['super_admin', 'admin', 'team_lead', 'employee'] },
+  { label: 'Projects', path: '/projects', icon: FolderKanban, roles: ['super_admin', 'admin', 'team_lead', 'employee'] },
+  { label: 'Tasks', path: '/tasks', icon: ListTodo, roles: ['super_admin', 'admin', 'team_lead', 'employee'] },
   { label: 'Quotations', path: '/quotations', icon: FileSignature, roles: ['super_admin', 'admin'] },
   { label: 'Invoices', path: '/invoices', icon: Receipt, roles: ['super_admin', 'admin'] },
   { label: 'Payments', path: '/payments', icon: CreditCard, roles: ['super_admin', 'admin'] },
   { label: 'Reports', path: '/reports', icon: BarChart3, roles: ['super_admin', 'admin'] },
-  { label: 'Payroll', path: '/payroll', icon: Wallet, roles: ['super_admin', 'admin', 'manager', 'employee'], payrollOnly: true },
-  { label: 'My Payslips', path: '/my-payslips', icon: Wallet, roles: ['admin', 'manager', 'employee'] },
-  { label: 'Attendance', path: '/attendance', icon: ClipboardCheck, roles: ['super_admin', 'admin', 'manager', 'employee'] },
-  { label: 'Teams', path: '/teams', icon: UsersRound, roles: ['super_admin', 'admin', 'manager'] },
-  { label: 'Freelancers', path: '/freelancers', icon: BriefcaseBusiness, roles: ['super_admin', 'admin', 'manager'] },
-  { label: 'Notifications', path: '/notifications', icon: Bell, roles: ['super_admin', 'admin', 'manager', 'employee'] },
+  { label: 'Payroll', path: '/payroll', icon: Wallet, roles: ['super_admin', 'admin', 'team_lead', 'employee'], payrollOnly: true },
+  { label: 'My Payslips', path: '/my-payslips', icon: Wallet, roles: ['admin', 'team_lead', 'employee'] },
+  { label: 'Attendance', path: '/attendance', icon: ClipboardCheck, roles: ['super_admin', 'admin', 'team_lead', 'employee'] },
+  { label: 'Teams', path: '/teams', icon: UsersRound, roles: ['super_admin', 'admin', 'team_lead', 'hr'] },
+  { label: 'Freelancers', path: '/freelancers', icon: BriefcaseBusiness, roles: ['super_admin', 'admin', 'team_lead'] },
+  { label: 'Notifications', path: '/notifications', icon: Bell, roles: ['super_admin', 'admin', 'team_lead', 'employee'] },
   { label: 'Users', path: '/users', icon: Users, roles: ['super_admin', 'admin'] },
-  { label: 'Settings', path: '/settings', icon: Settings, roles: ['super_admin', 'admin', 'manager', 'employee'] },
+  { label: 'Settings', path: '/settings', icon: Settings, roles: ['super_admin', 'admin', 'team_lead', 'employee'] },
 ];
 
 // Web sidebar groups (Sidebar.jsx): staff see the first set, employees the second.
@@ -229,7 +230,7 @@ export const NAV_SECTIONS = [
 ];
 export const EMPLOYEE_NAV_SECTIONS = [
   { label: 'Overview', paths: ['/dashboard'] },
-  { label: 'My Work', paths: ['/tasks', '/projects', '/meetings'] },
+  { label: 'My Work', paths: ['/tasks', '/projects', '/meetings', '/teams'] },
   { label: 'Self-Service & HR', paths: ['/attendance', '/my-payslips'] },
   { label: 'Sales & CRM', paths: ['/leads', '/clients'] },
   { label: 'Workspace', paths: ['/notifications', '/settings'] },
@@ -237,11 +238,11 @@ export const EMPLOYEE_NAV_SECTIONS = [
 
 // Web command palette "Quick Actions"; module = the readOnlyModules key that hides it.
 export const QUICK_ACTIONS = [
-  { label: 'Create new lead', path: '/leads/new', icon: PlusCircle, module: 'leads', roles: ['super_admin', 'admin', 'manager', 'employee'] },
-  { label: 'Add new client', path: '/clients/new', icon: PlusCircle, module: 'clients', roles: ['super_admin', 'admin', 'manager'] },
+  { label: 'Create new lead', path: '/leads/new', icon: PlusCircle, module: 'leads', roles: ['super_admin', 'admin', 'team_lead', 'employee'] },
+  { label: 'Add new client', path: '/clients/new', icon: PlusCircle, module: 'clients', roles: ['super_admin', 'admin', 'team_lead'] },
   { label: 'Generate new invoice', path: '/invoices/new', icon: PlusCircle, module: 'invoices', roles: ['super_admin', 'admin'] },
   { label: 'Create new quotation', path: '/quotations/new', icon: PlusCircle, module: 'quotations', roles: ['super_admin', 'admin'] },
-  { label: 'Add new freelancer', path: '/freelancers/new', icon: PlusCircle, module: 'freelancers', roles: ['super_admin', 'admin', 'manager'] },
+  { label: 'Add new freelancer', path: '/freelancers/new', icon: PlusCircle, module: 'freelancers', roles: ['super_admin', 'admin', 'team_lead'] },
 ];
 
 // On a phone "localhost" is the phone itself, so in dev point it at the Mac the app was loaded from.
@@ -307,6 +308,7 @@ export const PERMISSION_GROUPS = [
 export const ROLE_DESCRIPTIONS = {
   super_admin: 'Full control across the entire workspace',
   admin: 'Manage operations, people, and settings',
-  manager: 'Coordinate teams, work, and reports',
+  team_lead: 'Leads a department or brand team',
+  hr: 'People, attendance and task assignment',
   employee: 'Access assigned work and collaboration tools',
 };

@@ -36,7 +36,7 @@ export default function LocationTeam() {
   const { typed, setTyped, search, setSearch } = useDebouncedSearch();
 
   const listRef = useRef(null);
-  const filters = cleanParams({ location, search, isActive: true });
+  const filters = cleanParams({ officeLocation: location, search, isActive: true });
   const [page, setPage] = usePage(JSON.stringify(filters));
   const q = useGetUsersQuery({ ...filters, page, limit: LIMIT }, { skip: !valid });
   const refreshControl = usePullRefresh(q.refetch);

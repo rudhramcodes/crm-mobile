@@ -13,7 +13,7 @@ export const clockTime = (d) => (d ? new Intl.DateTimeFormat('en-IN', { hour: 'n
 
 export const hms = (s) => [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60].map(pad).join(':');
 
-export const isLead = (user) => ['super_admin', 'admin', 'manager'].includes(user?.role);
+export const isLead = (user) => ['super_admin', 'admin', 'team_lead', 'hr'].includes(user?.role);
 
 export const activeSession = (record) => record?.sessions?.find((s) => s.clockIn?.time && !s.clockOut?.time);
 

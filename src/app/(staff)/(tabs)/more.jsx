@@ -17,7 +17,7 @@ export default function More() {
   const [query, setQuery] = useState('');
 
   const items = useMemo(() => NAV_ITEMS.filter((item) => canSeeNavItem(user, item)), [user]);
-  const sections = (user.role === 'employee' ? EMPLOYEE_NAV_SECTIONS : NAV_SECTIONS)
+  const sections = (['employee', 'hr'].includes(user.role) ? EMPLOYEE_NAV_SECTIONS : NAV_SECTIONS)
     .map((s) => ({ ...s, items: s.paths.filter((p) => !IN_TABS.includes(p)).map((p) => items.find((i) => i.path === p)).filter(Boolean) }))
     .filter((s) => s.items.length);
 

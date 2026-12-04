@@ -16,6 +16,7 @@ const STAFF_ITEM = {
 // Types whose screen doesn't depend on the item (or whose item has no screen of its own).
 const STAFF_TYPE = {
   task_deleted: '/tasks',
+  task_digest: '/tasks/dashboard',
   regularization_request: '/attendance/regularization',
   regularization_approved: '/attendance',
   regularization_rejected: '/attendance',

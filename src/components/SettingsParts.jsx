@@ -32,6 +32,6 @@ export const SETTINGS_ACCESS = {
   security: ['super_admin', 'admin'],
   integrations: ['super_admin', 'admin'],
   roles: ['super_admin'],
-  emailTemplates: ['super_admin', 'admin', 'manager'],
+  emailTemplates: ['super_admin', 'admin', 'team_lead'],
 };
 export const canSeeSetting = (user, key) => SETTINGS_ACCESS[key].includes(user?.role);

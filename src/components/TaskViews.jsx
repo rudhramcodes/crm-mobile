@@ -141,23 +141,24 @@ export function ListView({ tasks, selecting, selected, onToggle }) {
   );
 }
 
-// Bulk status / priority (one request), delete (one request per task, admins), export the picked tasks.
+// Bulk status / priority / owner (one request), delete (one request per task, admins), export the picked tasks.
 export function BulkBar({ tasks, selected, onClear }) {
   const theme = useTheme();
   const me = useSelector((s) => s.auth.user);
   const [bulk, { isLoading }] = useBulkUpdateTasksMutation();
   const [remove] = useDeleteTaskMutation();
   const [deleting, setDeleting] = useState(false);
+  const [moving, setMoving] = useState(false);
   const picked = tasks.filter((t) => selected.includes(t._id));
   const manageable = picked.filter((t) => canManageTask(t, me));
 
   // Act on the tasks you're allowed to change and say how many were skipped, instead of failing them all.
   const set = async (data, label) => {
-    const ok = picked.filter((t) => (data.priority ? canManageTask(t, me) : canWorkTask(t, me)) && (data.status !== 'done' || t.status === 'done' || canReview(t, me)));
+    const ok = picked.filter((t) => (data.priority || data.assignedTo ? canManageTask(t, me) : canWorkTask(t, me)) && (data.status !== 'done' || t.status === 'done' || canReview(t, me)));
     const skipped = picked.length - ok.length;
     if (!ok.length) return showToast({ title: "You can't change these", message: data.status === 'done' ? 'Only their reviewer can mark them Done. Send them for review instead.' : 'Only people on a task, its creator or a manager can change it.' });
     const msg = `${ok.length} ${ok.length === 1 ? 'task' : 'tasks'} ${label}${skipped ? `, ${skipped} skipped (not yours to change)` : ''}`;
-    if (await runAction(bulk({ ids: ok.map((t) => t._id), data }), msg, "Couldn't update")) onClear();
+    if (await runAction(bulk({ ids: ok.map((t) => t._id), data }), msg, "Couldn't update")) { setMoving(false); onClear(); }
   };
   const del = async () => {
     setDeleting(true);
@@ -188,6 +189,10 @@ export function BulkBar({ tasks, selected, onClear }) {
               </View>
             </>
           )}
+          {/* Rebalance: hand the picked tasks to someone with room. The server logs it on each task and tells the old and new owner. */}
+          {!!manageable.length && me.role !== 'employee' && (moving
+            ? <UserPicker label="Move to" showLoad onPick={(u) => !isLoading && set({ assignedTo: u._id }, `moved to ${u.name}`)} onCancel={() => setMoving(false)} />
+            : <Button title={`Move ${manageable.length === picked.length ? '' : `${manageable.length} `}to someone else`} variant="secondary" size="sm" onPress={() => setMoving(true)} />)}
           <Button title="Export selected" variant="secondary" size="sm" onPress={() => shareCsv(picked)} />
           {isAdmin(me) && <ConfirmDelete label={`Delete ${selected.length}`} loading={deleting} onConfirm={del} />}
         </>

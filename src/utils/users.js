@@ -4,7 +4,7 @@
 // "Surat Team"; 'none' is the admins' list of staff without a location.
 export const teamName = (location) => (location === 'none' ? 'No location' : `${location} Team`);
 
-export const isStaffRole = (role) => ['admin', 'manager', 'employee'].includes(role);
+export const isStaffRole = (role) => ['admin', 'team_lead', 'hr', 'employee'].includes(role);
 
 // Stored date → "YYYY-MM-DD" in local time (the web's dateInput).
 const dateInput = (value) => {
@@ -20,7 +20,7 @@ export const userForm = (u) => ({
   password: '',
   role: u?.role || 'employee',
   phone: u?.phone || '',
-  location: u?.location || '',
+  officeLocation: u?.officeLocation || '',
   isActive: u?.isActive !== false,
   designation: u?.profile?.designation || '',
   dateOfJoining: dateInput(u?.profile?.dateOfJoining),
@@ -51,7 +51,7 @@ export const userFormError = (f, editing) => {
 export const userBody = (f, { editing, payroll }) => {
   const t = (v) => String(v || '').trim();
   const body = { name: t(f.name), email: t(f.email), role: f.role, phone: f.phone };
-  body.location = f.role === 'client' ? null : f.location || null; // clients aren't in location teams
+  body.officeLocation = f.role === 'client' ? null : f.officeLocation || null; // clients aren't in location teams
   if (!editing) body.password = f.password;
   if (editing) body.isActive = !!f.isActive;
   if (isStaffRole(f.role)) {
@@ -67,4 +67,24 @@ export const userBody = (f, { editing, payroll }) => {
     }
   }
   return body;
+};
+
+// Who someone is at work, from their role and the teams list: "TL · IT Department", "HR", "Admin", or their team's name.
+// "Faizal Shaikh (TL · IT Department)" everywhere a name is shown, so anyone can tell who to ask.
+const idStr = (x) => String(x?._id || x || '');
+const ADMIN_LABEL = { super_admin: 'Super admin', admin: 'Admin' };
+export const personTag = (u, teams = []) => {
+  const id = idStr(u);
+  if (!id) return '';
+  const led = teams.filter((t) => idStr(t.lead) === id).map((t) => t.name);
+  if (led.length) return `TL · ${led.join(', ')}`;
+  const role = u?.role || teams.flatMap((t) => t.members || []).find((m) => idStr(m) === id)?.role;
+  if (role === 'hr') return 'HR';
+  if (ADMIN_LABEL[role]) return ADMIN_LABEL[role];
+  if (role === 'team_lead') return 'Team Lead';
+  return teams.filter((t) => (t.members || []).some((m) => idStr(m) === id)).map((t) => t.name).join(', ');
+};
+export const personLabel = (u, teams) => {
+  const tag = personTag(u, teams);
+  return tag ? `${u?.name || 'Someone'} (${tag})` : u?.name || '';
 };

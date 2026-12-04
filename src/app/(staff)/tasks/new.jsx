@@ -35,8 +35,10 @@ export default function NewTask() {
   const [create, { isLoading, error }] = useCreateTaskMutation();
   const [title, setTitle] = useState(p.title || '');
   const [description, setDescription] = useState('');
+  // Employees give work only to themselves (server rule); team leads, HR and admins pick anyone.
+  const selfOnly = me.role === 'employee';
   const [team, setTeam] = useState(() => {
-    const people = p.people ? JSON.parse(p.people) : [{ _id: me._id, name: me.name, avatar: me.avatar }];
+    const people = p.people && !selfOnly ? JSON.parse(p.people) : [{ _id: me._id, name: me.name, avatar: me.avatar }];
     return { owner: people[0] || null, helpers: people.slice(1) };
   });
   const [copyForEach, setCopyForEach] = useState(false);
@@ -88,12 +90,16 @@ export default function NewTask() {
       <Alert message={fieldErrors.length ? '' : message} />
       <Input label="What needs doing?" value={title} onChangeText={setTitle} placeholder="Edit the wedding teaser" maxLength={200} autoFocus={!p.title} error={err('title')} />
 
-      <View className="gap-1.5">
-        <Text className="font-body-medium text-sm">Who does it?</Text>
-        <Text className="text-sm text-muted">The star is the owner. Everyone else helps.</Text>
-        <PeoplePicker owner={team.owner} helpers={team.helpers} onChange={setTeam} />
-        {!!err('assignedTo') && <Text className="text-sm text-danger">{err('assignedTo')}</Text>}
-      </View>
+      {selfOnly ? (
+        <Text className="text-sm text-muted">This task is for you. Your team lead, HR or an admin can give work to others.</Text>
+      ) : (
+        <View className="gap-1.5">
+          <Text className="font-body-medium text-sm">Who does it?</Text>
+          <Text className="text-sm text-muted">The star is the owner. Everyone else helps.</Text>
+          <PeoplePicker owner={team.owner} helpers={team.helpers} onChange={setTeam} />
+          {!!err('assignedTo') && <Text className="text-sm text-danger">{err('assignedTo')}</Text>}
+        </View>
+      )}
       {!!team.helpers.length && (
         <View className="flex-row items-center gap-3">
           <View className="flex-1">

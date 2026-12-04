@@ -82,7 +82,7 @@ if (Platform.OS !== 'web') {
 const CATEGORY_OF = {
   task_review_requested: 'review', task_review_reminder: 'review', task_review_late: 'review', task_assigned: 'task_new',
   task_comment: 'chat', mention: 'chat',
-  task_changes_requested: 'open', task_due_soon: 'open', task_reassigned: 'open', task_rescheduled: 'open',
+  task_changes_requested: 'open', task_due_soon: 'open', task_overdue: 'open', task_reassigned: 'open', task_rescheduled: 'open',
   lead_assigned: 'open', meeting_requested: 'open', meeting_reminder: 'open', leave_applied: 'open', regularization_request: 'open',
   clock_out_reminder: 'clock_out',
 };
