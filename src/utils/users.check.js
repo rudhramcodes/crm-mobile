@@ -1,6 +1,6 @@
 // Self-check for the user form helpers: `node src/utils/users.check.js`
 import assert from 'node:assert/strict';
-import { isStaffRole, personLabel, personTag, userBody, userForm, userFormError } from './users.js';
+import { isStaffRole, moneyInput, personLabel, personTag, userBody, userForm, userFormError } from './users.js';
 
 assert.equal(isStaffRole('team_lead'), true);
 assert.equal(isStaffRole('super_admin'), false);
@@ -21,13 +21,28 @@ assert.equal(created.name, 'Asha');
 assert.equal(created.password, 'Secret123');
 assert.equal(created.isActive, undefined);
 assert.equal(created.designation, null);
-assert.equal(created.monthlyGrossSalary, 0);
+assert.equal(created.monthlyGrossSalary, undefined); // empty box: no salary sent, never 0
 assert.equal(created.ifscCode, 'HDFC0001');
 
 const edited = userBody({ ...f, isActive: false }, { editing: true, payroll: false });
 assert.equal(edited.password, undefined);
 assert.equal(edited.isActive, false);
 assert.equal(edited.monthlyGrossSalary, undefined);
+
+// Salary typos (H1): the box keeps one decimal point, and anything unreadable blocks saving instead of becoming ₹0.
+assert.equal(moneyInput('35,000.505'), '35000.50');
+assert.equal(moneyInput('35000..'), '35000.');
+assert.equal(moneyInput('35.000.5'), '35.00');
+assert.equal(userFormError({ ...f, monthlyGrossSalary: '.' }, false), 'Enter a valid monthly salary');
+const paid = { ...f, monthlyGrossSalary: '35000', bankName: 'HDFC' };
+assert.equal(userFormError({ ...paid, monthlyGrossSalary: '' }, true, paid), 'Enter the monthly salary (0 to remove it)');
+assert.equal(userFormError({ ...paid, monthlyGrossSalary: '0' }, true, paid), '');
+// Pay goes only when a pay field changed, and then as a whole set.
+const phoneOnly = userBody({ ...paid, phone: '98765' }, { editing: true, payroll: true, initial: paid });
+assert.equal('monthlyGrossSalary' in phoneOnly || 'bankName' in phoneOnly, false);
+const bankCleared = userBody({ ...paid, bankName: '' }, { editing: true, payroll: true, initial: paid });
+assert.equal(bankCleared.bankName, null);
+assert.equal(bankCleared.monthlyGrossSalary, 35000);
 assert.equal(userBody({ ...f, role: 'client' }, { editing: false, payroll: true }).dateOfJoining, undefined);
 
 const u = userForm({ name: 'B', isActive: false, profile: { dateOfJoining: '2026-01-05T00:00:00.000Z' }, compensation: { monthlyGrossSalary: 0 } });

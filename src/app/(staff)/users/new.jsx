@@ -2,6 +2,7 @@ import {
   Alert,
   Button,
   Chip,
+  ConfirmDialog,
   DashboardState,
   DateField,
   EmptyState,
@@ -20,12 +21,13 @@ import { canAccessPayroll } from "@/utils/access";
 import { apiError } from "@/utils/apiError";
 import { runAction } from "@/utils/attendance";
 import { getFieldError } from "@/utils/getFieldError";
-import { isStaffRole, userBody, userForm, userFormError } from "@/utils/users";
+import { isStaffRole, moneyInput, userBody, userForm, userFormError } from "@/utils/users";
+import { setUser } from "@/store/authSlice";
 import { useLocalSearchParams } from "expo-router";
-import { Lock } from "lucide-react-native";
+import { Lock, ShieldOff } from "lucide-react-native";
 import { useState } from "react";
 import { Platform, View } from "react-native";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 
 // The existing Super Admin is the only one, so it can't be picked (the server refuses it too).
 const CREATABLE = Object.keys(ROLE_LABELS).filter((r) => r !== "super_admin");
@@ -44,27 +46,40 @@ const Section = ({ title, hint, right }) => (
 function UserForm({ user, location }) {
   const editing = !!user;
   const me = useSelector((s) => s.auth.user);
+  const dispatch = useDispatch();
   const payroll = canAccessPayroll(me);
+  const self = editing && user?._id === me?._id;
+  const [confirming, setConfirming] = useState(false);
   const [create, c] = useCreateUserMutation();
   const [update, u] = useUpdateUserMutation();
-  const [f, setF] = useState(() => ({ ...userForm(user), ...(!user && location && { officeLocation: location }) }));
+  const [initial] = useState(() => userForm(user));
+  const [f, setF] = useState(() => ({ ...initial, ...(!user && location && { officeLocation: location }) }));
   const [error, setError] = useState("");
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
   const { message, fieldErrors } = apiError(c.error || u.error);
   const err = (k) => getFieldError(fieldErrors, k);
   const staff = isStaffRole(f.role);
-  const roles = user?.role === "super_admin" ? ["super_admin"] : CREATABLE;
-  const canDeactivate = editing && user?.role !== "super_admin" && user?._id !== me?._id;
+  // Your own role is fixed (the server refuses it too): demoting yourself would lock you out mid-session.
+  const roles = user?.role === "super_admin" || self ? [user.role] : CREATABLE;
+  const canDeactivate = editing && user?.role !== "super_admin" && !self;
+  // Taking admin rights away from another admin needs a second tap.
+  const removesAdmin = editing && user?.role === "admin" && (f.role !== "admin" || !f.isActive);
 
-  const save = async () => {
-    const problem = userFormError(f, editing);
-    setError(problem);
-    if (problem) return;
-    const body = userBody(f, { editing, payroll });
+  const submit = async () => {
+    setConfirming(false);
+    const body = userBody(f, { editing, payroll, initial });
     const res = editing
       ? await runAction(update({ id: user?._id, ...body }), "User updated", "Failed to save user")
       : await runAction(create(body), "User created", "Failed to save user");
+    if (res && self && res.data?.user) dispatch(setUser(res.data.user)); // name, phone, location shown elsewhere
     if (res) backTo("/users");
+  };
+  const save = () => {
+    const problem = userFormError(f, editing, initial);
+    setError(problem);
+    if (problem) return;
+    if (removesAdmin) setConfirming(true);
+    else submit();
   };
 
   return (
@@ -104,6 +119,7 @@ function UserForm({ user, location }) {
             <Chip key={r} label={ROLE_LABELS[r]} active={f.role === r} onPress={() => set("role")(r)} />
           ))}
         </View>
+        {self && user?.role !== "super_admin" && <Text className="text-xs text-muted">You can&apos;t change your own role. Ask another admin.</Text>}
       </View>
       {f.role !== "client" && (
         <View className="gap-1.5">
@@ -145,7 +161,7 @@ function UserForm({ user, location }) {
           <Input
             label="Monthly gross salary"
             value={f.monthlyGrossSalary}
-            onChangeText={(v) => set("monthlyGrossSalary")(v.replace(/[^0-9.]/g, ""))}
+            onChangeText={(v) => set("monthlyGrossSalary")(moneyInput(v))}
             placeholder="e.g. 35000"
             keyboardType="decimal-pad"
             error={err("monthlyGrossSalary")}
@@ -167,6 +183,21 @@ function UserForm({ user, location }) {
       )}
 
       <Button title={editing ? "Update" : "Create User"} loading={c.isLoading || u.isLoading} onPress={save} />
+
+      <ConfirmDialog
+        visible={confirming}
+        icon={ShieldOff}
+        title="Remove admin rights?"
+        message={
+          f.isActive
+            ? `${user?.name} will become ${ROLE_LABELS[f.role] || f.role} and lose admin access straight away.`
+            : `${user?.name} will be deactivated and signed out straight away.`
+        }
+        confirmLabel="Remove"
+        loading={u.isLoading}
+        onCancel={() => setConfirming(false)}
+        onConfirm={submit}
+      />
     </>
   );
 }

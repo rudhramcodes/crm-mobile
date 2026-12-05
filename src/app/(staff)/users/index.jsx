@@ -206,8 +206,8 @@ function UserList({ me }) {
 
       <ConfirmDialog
         visible={!!deleting}
-        title="Delete User"
-        message="Are you sure you want to delete this user? Users with payroll history cannot be deleted."
+        title={`Delete ${deleting?.name || "user"}?`}
+        message={`The account ${deleting?.email || ""} will be deleted. This can't be undone. Only accounts with no history can be deleted: anyone with tasks, leads, attendance, payroll or other records must be deactivated instead.`}
         confirmLabel="Delete"
         loading={d.isLoading}
         onCancel={() => setDeleting(null)}

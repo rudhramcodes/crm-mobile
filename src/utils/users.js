@@ -32,8 +32,14 @@ export const userForm = (u) => ({
   ifscCode: u?.compensation?.ifscCode || '',
 });
 
-// First validation message in the web's order, or ''.
-export const userFormError = (f, editing) => {
+// Salary box: digits and one decimal point with two decimals at most ("35,000.505" → "35000.50").
+export const moneyInput = (v) => {
+  const [whole, ...rest] = String(v).replace(/[^0-9.]/g, '').split('.');
+  return rest.length ? `${whole}.${rest.join('').slice(0, 2)}` : whole;
+};
+
+// First validation message in the web's order, or ''. `initial` is the form as it opened (edit).
+export const userFormError = (f, editing, initial) => {
   if (!f.name.trim()) return 'Name is required';
   if (!f.email.trim()) return 'Email is required';
   if (!editing) {
@@ -44,11 +50,15 @@ export const userFormError = (f, editing) => {
     }
   }
   if (isStaffRole(f.role) && !f.dateOfJoining) return 'Date of joining is required for staff';
+  const salary = f.monthlyGrossSalary;
+  if (salary !== '' && !Number.isFinite(Number(salary))) return 'Enter a valid monthly salary';
+  if (editing && salary === '' && initial?.monthlyGrossSalary) return 'Enter the monthly salary (0 to remove it)';
   return '';
 };
 
 // Form → request body, as the web sends it. Password only on create (the update endpoint ignores it); isActive only on edit.
-export const userBody = (f, { editing, payroll }) => {
+// Pay fields go only when one of them changed from `initial`, so editing a phone number can never touch someone's salary.
+export const userBody = (f, { editing, payroll, initial }) => {
   const t = (v) => String(v || '').trim();
   const body = { name: t(f.name), email: t(f.email), role: f.role, phone: f.phone };
   body.officeLocation = f.role === 'client' ? null : f.officeLocation || null; // clients aren't in location teams
@@ -59,11 +69,17 @@ export const userBody = (f, { editing, payroll }) => {
     body.dateOfJoining = f.dateOfJoining;
     body.dateOfLeaving = f.dateOfLeaving || null;
     if (payroll) {
-      body.monthlyGrossSalary = f.monthlyGrossSalary === '' ? 0 : Number(f.monthlyGrossSalary);
-      body.salaryEffectiveFrom = f.salaryEffectiveFrom || null;
-      body.bankName = t(f.bankName) || null;
-      body.bankAccountNumber = t(f.bankAccountNumber) || null;
-      body.ifscCode = t(f.ifscCode).toUpperCase() || null;
+      const pay = {
+        monthlyGrossSalary: f.monthlyGrossSalary === '' ? undefined : Number(f.monthlyGrossSalary),
+        salaryEffectiveFrom: f.salaryEffectiveFrom || null,
+        bankName: t(f.bankName) || null,
+        bankAccountNumber: t(f.bankAccountNumber) || null,
+        ifscCode: t(f.ifscCode).toUpperCase() || null,
+      };
+      // The whole set, not just the changed field: the server only writes pay when a salary or bank detail is present.
+      if (Object.keys(pay).some((k) => f[k] !== initial?.[k])) {
+        for (const [k, v] of Object.entries(pay)) if (v !== undefined) body[k] = v;
+      }
     }
   }
   return body;
