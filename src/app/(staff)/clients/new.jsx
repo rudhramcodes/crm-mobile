@@ -12,11 +12,7 @@ import {
   showToast,
 } from "@/components";
 import { CLIENT_STATUS } from "@/constants";
-import {
-  useCreateClientMutation,
-  useGetClientByIdQuery,
-  useUpdateClientMutation,
-} from "@/services/clientApi";
+import { useGetClientByIdQuery, useUpdateClientMutation } from "@/services/clientApi";
 import { apiError } from "@/utils/apiError";
 import { runAction } from "@/utils/attendance";
 import { EMAIL, GSTIN, PAN, addressOf, clientBody } from "@/utils/clients";
@@ -24,8 +20,6 @@ import { getFieldError } from "@/utils/getFieldError";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Platform, View } from "react-native";
-
-const textArea = { height: 96, paddingTop: 14, textAlignVertical: "top" };
 
 // A deleted client still holds its GST number. The server sends its id only to super admins, who get Restore.
 const DELETED_GST = "A deleted client has this GST number";
@@ -37,7 +31,7 @@ const offerRestore = async (req) => {
     title: DELETED_GST,
     tone: "error",
     message: deletedId
-      ? "Restore it instead of adding it again."
+      ? "Restore it instead of reusing its GST number."
       : "Ask a super admin to restore it.",
     action: deletedId
       ? { label: "Restore", onPress: () => router.replace(`/clients/${deletedId}`) }
@@ -71,20 +65,17 @@ const initial = (c) => {
     state: a.state || "",
     pincode: a.pincode || "",
     country: a.country || "India",
-    notes: "",
   };
 };
 
-// Same fields, labels and rules as the web ClientForm.
+// Same fields, labels and rules as the web ClientForm. Edit only: clients are created from leads.
 function ClientForm({ client }) {
-  const editing = !!client;
   // The venture is fixed at creation (the client ID is coded from it); only an old client without one picks it on edit.
-  const ventureFixed = editing && !!client.brand;
-  const [create, c] = useCreateClientMutation();
+  const ventureFixed = !!client.brand;
   const [update, u] = useUpdateClientMutation();
   const [f, setF] = useState(() => initial(client));
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
-  const { message, fieldErrors } = apiError(c.error || u.error);
+  const { message, fieldErrors } = apiError(u.error);
   const err = (k) => getFieldError(fieldErrors, k);
 
   const email = f.email.trim();
@@ -102,33 +93,16 @@ function ClientForm({ client }) {
     !badPan;
 
   const save = async () => {
-    const body = clientBody(f, { editing });
-    const req = editing
-      ? update({ id: client?._id, ...body, brand: ventureFixed ? undefined : body.brand })
-      : create({ ...body, notes: f.notes.trim() || undefined });
-    const res = await runAction(
-      req,
-      editing ? "Client profile updated" : "Client created",
-      editing ? "Couldn't update the client" : "Couldn't create the client",
-    );
+    const body = clientBody(f, { editing: true });
+    const req = update({ id: client._id, ...body, brand: ventureFixed ? undefined : body.brand });
+    const res = await runAction(req, "Client profile updated", "Couldn't update the client");
     if (!res) return offerRestore(req);
-    if (editing) return backTo(`/clients/${client?._id}`);
-    const id = res?.data?.client?._id;
-    if (id) router.replace(`/clients/${id}`);
-    else backTo("/clients");
+    backTo(`/clients/${client._id}`);
   };
 
   return (
     <>
-      <SheetHeader
-        title={editing ? "Edit Client" : "Create Client Account"}
-        sub={
-          editing
-            ? client?.companyName
-            : "Register a corporate or individual client profile with billing details"
-        }
-        closeLabel="Cancel"
-      />
+      <SheetHeader title="Edit Client" sub={client.companyName} closeLabel="Cancel" />
       <Alert message={fieldErrors.length ? "" : message} />
       {!ventureFixed && (
         <Field label="Brand / Venture *">
@@ -261,21 +235,9 @@ function ClientForm({ client }) {
         maxLength={200}
         error={err("address.country")}
       />
-      {!editing && (
-        <Input
-          label="Initial Account Notes"
-          value={f.notes}
-          onChangeText={set("notes")}
-          placeholder="Add context on key stakeholders, deal origins, or billing agreements..."
-          multiline
-          maxLength={2000}
-          style={textArea}
-          error={err("notes")}
-        />
-      )}
       <Button
-        title={editing ? "Update Client Profile" : "Create Client Account"}
-        loading={c.isLoading || u.isLoading}
+        title="Update Client Profile"
+        loading={u.isLoading}
         disabled={!ready}
         onPress={save}
       />
@@ -283,7 +245,7 @@ function ClientForm({ client }) {
   );
 }
 
-// Create, or edit with ?id=. Android shows modals full screen under the status bar, so it needs the top inset; iOS sheets don't.
+// Edit with ?id= (clients are created from leads, never here). Android shows modals full screen under the status bar, so it needs the top inset; iOS sheets don't.
 export default function NewClient() {
   const { id } = useLocalSearchParams();
   const { data, error, isLoading, isError, refetch } = useGetClientByIdQuery(id, {
@@ -296,17 +258,19 @@ export default function NewClient() {
       edges={Platform.OS === "android" ? ["top", "bottom"] : ["bottom"]}
       className="gap-5 pt-6"
     >
-      {!id || (client && !client.isDeleted) ? (
-        <ClientForm key={client?._id || "new"} client={client} />
+      {client && !client.isDeleted ? (
+        <ClientForm key={client._id} client={client} />
       ) : (
         <DashboardState
           isLoading={isLoading}
           isError={isError || !isLoading}
           refetch={refetch}
           gone={
-            client?.isDeleted
-              ? "This client was deleted"
-              : [400, 403, 404].includes(error?.status) && "This client is gone"
+            !id
+              ? "Clients are created from leads"
+              : client?.isDeleted
+                ? "This client was deleted"
+                : [400, 403, 404].includes(error?.status) && "This client is gone"
           }
           onBack={() => backTo("/clients")}
         />
