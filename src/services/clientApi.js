@@ -16,15 +16,6 @@ export const clientApi = api.injectEndpoints({
       providesTags: (result, error, id) => [{ type: 'Client', id }],
     }),
 
-    createClient: builder.mutation({
-      query: (body) => ({
-        url: '/clients',
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: ['Client'],
-    }),
-
     updateClient: builder.mutation({
       query: ({ id, ...body }) => ({
         url: `/clients/${id}`,
@@ -66,7 +57,6 @@ export const clientApi = api.injectEndpoints({
 export const {
   useGetClientsQuery,
   useGetClientByIdQuery,
-  useCreateClientMutation,
   useUpdateClientMutation,
   useDeleteClientMutation,
   useRestoreClientMutation,

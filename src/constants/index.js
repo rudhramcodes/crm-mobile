@@ -239,7 +239,6 @@ export const EMPLOYEE_NAV_SECTIONS = [
 // Web command palette "Quick Actions"; module = the readOnlyModules key that hides it.
 export const QUICK_ACTIONS = [
   { label: 'Create new lead', path: '/leads/new', icon: PlusCircle, module: 'leads', roles: ['super_admin', 'admin', 'team_lead', 'employee'] },
-  { label: 'Add new client', path: '/clients/new', icon: PlusCircle, module: 'clients', roles: ['super_admin', 'admin', 'team_lead'] },
   { label: 'Generate new invoice', path: '/invoices/new', icon: PlusCircle, module: 'invoices', roles: ['super_admin', 'admin'] },
   { label: 'Create new quotation', path: '/quotations/new', icon: PlusCircle, module: 'quotations', roles: ['super_admin', 'admin'] },
   { label: 'Add new freelancer', path: '/freelancers/new', icon: PlusCircle, module: 'freelancers', roles: ['super_admin', 'admin', 'team_lead'] },
