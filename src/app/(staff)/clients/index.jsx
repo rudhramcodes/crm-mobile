@@ -1,7 +1,6 @@
 import {
   Button,
   Chip,
-  clientAccess,
   ClientRow,
   DashboardState,
   EmptyState,
@@ -51,7 +50,6 @@ export default function Clients() {
 function ClientList() {
   const theme = useTheme();
   const me = useSelector((s) => s.auth.user);
-  const can = clientAccess(me);
   const [status, setStatus] = useState("active");
   const [brand, setBrand] = useState("");
   const { typed, setTyped, search, setSearch } = useDebouncedSearch();
@@ -190,12 +188,10 @@ function ClientList() {
         message={
           filtered
             ? "Try another search or clear the filters."
-            : "Create a client or convert a won lead."
+            : "Every new lead gets a client here; it becomes active when the lead is won."
         }
-        actionTitle={
-          filtered ? "Clear filters" : can.manage ? "Add client" : undefined
-        }
-        onAction={filtered ? reset : () => router.push("/clients/new")}
+        actionTitle={filtered ? "Clear filters" : undefined}
+        onAction={filtered ? reset : undefined}
       />
     );
 
