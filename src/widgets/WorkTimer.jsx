@@ -6,6 +6,8 @@ import { createLiveActivity } from 'expo-widgets';
 // Props: { kind: 'clock' | 'task', title, sub, start (ms, when the count began), paused (ms, or 0 while running) }.
 // iOS counts the timer itself, so the app only updates it when something changes (break, stop).
 // This function runs inside iOS's widget engine: only Expo UI views, nothing from outside the function.
+// Testing Slack integration with claude
+
 const layout = (props) => {
   'widget';
   const accent = '#C98B4A';
